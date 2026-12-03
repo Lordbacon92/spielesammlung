@@ -315,6 +315,23 @@
     color: #fff;
   }
 
+  .tab-short { display: none; }
+
+  /* ── WUNSCHLISTE (v2.37) ── */
+  .wish-bar { display: flex; align-items: center; gap: 12px; max-width: 900px; margin: 14px auto 0; padding: 12px 14px; border: 1.5px dashed var(--border); border-radius: var(--radius-lg); background: var(--surface); position: relative; z-index: 1; }
+  .wish-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  .wish-bar-text b { font-family: var(--font-head); font-size: 17px; letter-spacing: 0.5px; }
+  .wish-bar-text span { color: var(--text-dim); font-size: 12px; }
+  .wish-share-btn { flex-shrink: 0; font-family: var(--font-head); font-weight: 700; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; padding: 9px 14px; border-radius: var(--radius); border: 1.5px solid var(--purple); background: var(--purple); color: #fff; cursor: pointer; }
+  .wish-link-btn { font-family: var(--font-mono); font-weight: 500; font-size: 10px; letter-spacing: 0.3px; padding: 2px 7px; border-radius: 4px; flex-shrink: 0; white-space: nowrap; cursor: pointer; text-decoration: none; border: 1px dashed currentColor; background: none; color: var(--text-dim); }
+  .wish-link-btn.set { border-style: solid; border-color: var(--purple); background: var(--purple); color: #fff; }
+  .wish-link-btn:hover { opacity: 0.85; }
+  .wl-input { width: 100%; font-family: var(--font-mono); font-size: 13px; padding: 10px; border-radius: var(--radius); border: 1.5px solid var(--border); background: var(--surface2); color: var(--text); }
+  .wl-hint { font-size: 12px; color: var(--text-dim); line-height: 1.45; }
+  @media (max-width: 600px) {
+    .wish-bar { margin: 12px 10px 0; padding: 10px 12px; }
+  }
+
   /* ── STATS BAR ── */
   .stats-bar {
     display: flex;
@@ -1913,7 +1930,9 @@
   .deal-card > .deal-hide-why { grid-column: 1 / -1; margin-top: -2px; }
   @media (max-width: 600px) {
     .tab-bar { gap: 4px; padding: 16px 10px 0; flex-wrap: nowrap; }
-    .tab-btn { padding: 8px 9px; font-size: 13px; letter-spacing: 0.6px; flex: 0 1 auto; min-width: 0; }
+    .tab-btn { padding: 8px 7px; font-size: 13px; letter-spacing: 0.4px; flex: 0 1 auto; min-width: 0; }
+    .tab-long { display: none; }
+    .tab-short { display: inline; }
     .deal-badge { margin-left: 4px; min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
     .deals-box { padding: 18px 16px 8px; }
   }
@@ -2086,10 +2105,11 @@
 
 
 <div class="tab-bar">
-  <button class="tab-btn active" onclick="switchTab('haben')">Haben</button>
-  <button class="tab-btn" onclick="switchTab('brauchen')">Brauchen</button>
-  <button class="tab-btn" onclick="switchTab('check')">Check</button>
-  <button class="tab-btn tab-btn-deals" onclick="switchTab('deals')">Deals<span class="deal-badge" id="dealBadge" style="display:none"></span></button>
+  <button class="tab-btn active" data-tab="haben" onclick="switchTab('haben')">Haben</button>
+  <button class="tab-btn" data-tab="brauchen" onclick="switchTab('brauchen')">Brauchen</button>
+  <button class="tab-btn" data-tab="wunsch" onclick="switchTab('wunsch')"><span class="tab-long">Wunschliste</span><span class="tab-short">Wunsch</span></button>
+  <button class="tab-btn" data-tab="check" onclick="switchTab('check')">Check</button>
+  <button class="tab-btn tab-btn-deals" data-tab="deals" onclick="switchTab('deals')">Deals<span class="deal-badge" id="dealBadge" style="display:none"></span></button>
 </div>
 
 <div class="check-box" id="checkBox" style="display:none">
@@ -2204,6 +2224,10 @@
   </div>
 </div>
 
+<div class="wish-bar" id="wishBar" style="display:none">
+  <div class="wish-bar-text"><b>&#127873; Wunschliste</b><span id="wishBarSub">Für Geburtstag &amp; Weihnachten – mit Direktlink zum Angebot.</span></div>
+  <button class="wish-share-btn" onclick="openWishShare()">&#128279; Teilen</button>
+</div>
 <div class="platform-grid" id="platformGrid"></div>
 <div class="content" id="gameContent"></div>
 <div class="search-results-box" id="searchResultsBox" style="display:none"></div>
@@ -2377,7 +2401,7 @@ function migratePlatColors() {
   }
   // v2.9: Xbox-Farben
   const names = {};
-  ['Haben', 'Brauchen'].forEach(function(t) { Object.keys((currentUserData.data || {})[t] || {}).forEach(function(k) { names[k] = 1; }); });
+  LIST_TABS.forEach(function(t) { Object.keys((currentUserData.data || {})[t] || {}).forEach(function(k) { names[k] = 1; }); });
   list.forEach(function(p) { if (p && p.name) names[p.name] = 1; });
   Object.keys(names).forEach(function(n) {
     const f = FIXED_PLAT_COLORS.find(function(x) { return x.re.test(n.trim()); });
@@ -2389,12 +2413,13 @@ function migratePlatColors() {
   return true;
 }
 
-let data = { Haben: {}, Brauchen: {} };
+let data = { Haben: {}, Brauchen: {}, Wunschliste: {} };
+const LIST_TABS = ['Haben', 'Brauchen', 'Wunschliste'];
 let currentTab = 'haben';
 let currentPlatform = null;
 
-function getTabKey() { return currentTab === 'haben' ? 'Haben' : 'Brauchen'; }
-function getTabData() { return data[getTabKey()]; }
+function getTabKey() { return currentTab === 'haben' ? 'Haben' : currentTab === 'wunsch' ? 'Wunschliste' : 'Brauchen'; }
+function getTabData() { const k = getTabKey(); if (!data[k]) data[k] = {}; return data[k]; }
 
 // ── Firestore data layer ─────────────────────────────────────────────────
 let currentUserDocRef = null;
@@ -2412,6 +2437,7 @@ async function apiGet() {
     if (!currentUserData.data) currentUserData.data = { Haben: {}, Brauchen: {} };
     if (!currentUserData.data.Haben) currentUserData.data.Haben = {};
     if (!currentUserData.data.Brauchen) currentUserData.data.Brauchen = {};
+    if (!currentUserData.data.Wunschliste) currentUserData.data.Wunschliste = {};
     if (!currentUserData.meta) currentUserData.meta = {};
     if (!currentUserData.platforms) currentUserData.platforms = [];
     if (!currentUserData.covers) currentUserData.covers = {};
@@ -2453,12 +2479,13 @@ async function apiPost(payload) {
 
   if (action === 'add') {
     const tab = payload.tab, platform = payload.platform, game = payload.game;
+    if (!currentUserData.data[tab]) currentUserData.data[tab] = {};
     if (!currentUserData.data[tab][platform]) currentUserData.data[tab][platform] = [];
     if (!currentUserData.data[tab][platform].includes(game)) currentUserData.data[tab][platform].push(game);
     currentUserData.data[tab][platform].sort((a, b) => a.localeCompare(b, 'de'));
   } else if (action === 'delete') {
     const tab = payload.tab, platform = payload.platform, game = payload.game;
-    const arr = currentUserData.data[tab][platform] || [];
+    const arr = (currentUserData.data[tab] || {})[platform] || [];
     const idx = arr.indexOf(game);
     if (idx > -1) arr.splice(idx, 1);
     forgetKeyDataIfUnused(platform, game);
@@ -3002,7 +3029,14 @@ function gameItemHtml(name, index, cfg) {
 
   const moveBtn = currentTab === 'brauchen'
     ? '<button class="icon-btn move-btn" title="Zu Haben verschieben" onclick="moveToHaben(' + index + ')">&#10003;</button>'
+    : currentTab === 'wunsch'
+    ? '<button class="icon-btn move-btn" title="Bekommen – zu Haben verschieben" onclick="moveToHaben(' + index + ')">&#127873;</button>'
     : '';
+  const wishLink = currentTab === 'wunsch' ? wishLinkOf(currentPlatform, name) : '';
+  const wishBtn = currentTab !== 'wunsch' ? ''
+    : wishLink
+      ? '<button class="wish-link-btn set" title="' + wishLink.replace(/"/g, '&quot;') + '" onclick="openWishLink(' + index + ')">&#128279; ' + linkHost(wishLink) + '</button>'
+      : '<button class="wish-link-btn" title="Direktlink zum Angebot hinterlegen" onclick="openWishLink(' + index + ')">+ Link</button>';
 
   const rarityVal = getRarity(name, currentPlatform);
   const rarityClass = rarityVal ? ' rarity-' + rarityVal : '';
@@ -3023,6 +3057,7 @@ function gameItemHtml(name, index, cfg) {
       gameMetaBadges(name, currentPlatform) +
       zustandBadgeHtml +
       '<span class="note-indicator" id="note-ind-' + index + '" style="' + noteIndStyle + '" title="Notiz vorhanden">&#128203;</span>' +
+      wishBtn +
       '<a class="scan-btn" href="' + auctionUrl + '" target="_blank" title="Laufende Auktionen">Auktion</a>' +
       '<a class="scan-btn sofort-btn" href="' + binUrl + '" target="_blank" title="Sofortkauf">Sofortkauf</a>' +
       moveBtn +
@@ -3205,13 +3240,13 @@ function switchTab(tab) {
   currentPlatform = null;
 
   // Tab button styles
-  document.querySelectorAll('.tab-btn').forEach(function(b, i) {
+  document.querySelectorAll('.tab-btn').forEach(function(b) {
     b.classList.remove('active','check-active');
-    if (i === 0 && tab === 'haben') b.classList.add('active');
-    else if (i === 1 && tab === 'brauchen') b.classList.add('active');
-    else if (i === 2 && tab === 'check') b.classList.add('check-active');
-    else if (i === 3 && tab === 'deals') b.classList.add('check-active');
+    if (b.dataset.tab !== tab) return;
+    b.classList.add(tab === 'check' || tab === 'deals' ? 'check-active' : 'active');
   });
+  document.getElementById('wishBar').style.display = tab === 'wunsch' ? 'flex' : 'none';
+  if (tab === 'wunsch') updateWishBar();
 
   const isDeals = tab === 'deals';
   const isCheck = tab === 'check' || isDeals;   // Werkzeug-Tabs: ohne Suche/Hinzufügen
@@ -3444,8 +3479,13 @@ async function moveToHaben(index) {
   try {
     const wrap = document.getElementById('giw-' + index);
     const anim = animCartridgeInsert(wrap);
+    const from = getTabKey();
+    if (from === 'Wunschliste') {   // Geschenkt bekommen: Link wird nicht mehr gebraucht
+      const m = currentUserData.meta[platform + '::' + name];
+      if (m && m.link) { delete m.link; if (metaIsEmpty(m)) delete currentUserData.meta[platform + '::' + name]; }
+    }
     await apiPost({ action: 'add', tab: 'Haben', platform, game: name });
-    await apiPost({ action: 'delete', tab: 'Brauchen', platform, game: name });
+    await apiPost({ action: 'delete', tab: from, platform, game: name });
     await anim;
 
     showToast('"' + name + '" → Haben ✓');
@@ -3902,8 +3942,8 @@ document.addEventListener('keydown', function(e) {
 
 // ── Tabs per Wischen wechseln (mobil, v2.20) – Inhalt folgt dem Finger ──────
 (function() {
-  const ORDER = ['haben', 'brauchen', 'check', 'deals'];
-  const PANES = ['.search-wrap', '.add-bar', '#addForm', '#checkBox', '#dealsBox', '#platformGrid', '#gameContent', '#searchResultsBox', 'footer'];
+  const ORDER = ['haben', 'brauchen', 'wunsch', 'check', 'deals'];
+  const PANES = ['#wishBar', '.search-wrap', '.add-bar', '#addForm', '#checkBox', '#dealsBox', '#platformGrid', '#gameContent', '#searchResultsBox', 'footer'];
   let sx = 0, sy = 0, st = 0, state = 'none', panes = [], dx = 0, W = 0, busy = false;
   function hScrollable(el) {
     for (; el && el !== document.body; el = el.parentElement) {
@@ -4533,8 +4573,8 @@ init = async function() {
 // PDF EXPORT
 // ══════════════════════════════════════════════════════
 function exportPDF() {
-  const tab = currentTab === 'brauchen' ? 'Brauchen' : 'Haben';
-  const tabLabel = tab === 'Haben' ? 'SAMMLUNG' : 'WUNSCHLISTE';
+  const tab = (currentTab === 'brauchen' || currentTab === 'wunsch') ? getTabKey() : 'Haben';
+  const tabLabel = tab === 'Haben' ? 'SAMMLUNG' : tab === 'Wunschliste' ? 'WUNSCHLISTE' : 'SUCHLISTE';
   const userName = currentUser ? currentUser.displayName : '';
   const date = new Date().toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' });
 
@@ -5232,6 +5272,49 @@ function renderLoans() {
     <div class="cover-actions"><button class="theme-toggle" onclick="closeShare()">Schließen</button></div>
   </div>
 </div>
+<div id="wishLinkModal" class="sheet-modal" onclick="if(event.target===this)closeWishLink()">
+  <div class="sheet-box">
+    <h3>Link zum Angebot</h3>
+    <p class="sheet-sub" id="wlGame"></p>
+    <input id="wlInput" class="wl-input" type="url" inputmode="url" placeholder="https://www.ebay.de/itm/…" onkeydown="if(event.key==='Enter')saveWishLink()">
+    <p class="wl-hint">Auf eBay beim Angebot auf „Teilen“ → „Link kopieren“ und hier einfügen. Wer dir etwas schenken will, landet damit direkt beim Angebot.</p>
+    <div class="cover-actions">
+      <button class="theme-toggle" onclick="pasteWishLink()">&#128203; Einfügen</button>
+      <button class="theme-toggle" onclick="searchWishOnEbay()">&#128269; Auf eBay suchen</button>
+    </div>
+    <div class="cover-actions">
+      <button class="theme-toggle" onclick="saveWishLink()">&#10003; Speichern</button>
+      <button class="theme-toggle" id="wlRemove" onclick="removeWishLink()">Link entfernen</button>
+      <button class="theme-toggle" onclick="closeWishLink()">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<div id="wishShareModal" class="sheet-modal" onclick="if(event.target===this)closeWishShare()">
+  <div class="sheet-box">
+    <h3>Wunschliste teilen</h3>
+    <p class="sheet-sub">Öffentlicher Link, ohne Login ansehbar. Zeigt nur die Wunschliste mit deinen Angebots-Links – bleibt automatisch aktuell.</p>
+    <div id="wsOff" class="cover-actions"><button class="theme-toggle" id="wsCreate" onclick="enableWishShare()">&#128279; Link erstellen</button></div>
+    <div id="wsOn">
+      <input id="wsLink" class="sh-link" readonly onclick="this.select()">
+      <div class="cover-actions">
+        <button class="theme-toggle" onclick="sendWishShare()">&#128228; Senden</button>
+        <button class="theme-toggle" onclick="copyText(shareUrl(wishShareId()), 'Link kopiert ✓')">Kopieren</button>
+        <button class="theme-toggle" onclick="window.open(shareUrl(wishShareId()), '_blank')">Ansehen</button>
+        <button class="theme-toggle" onclick="disableWishShare()">Deaktivieren</button>
+      </div>
+    </div>
+    <div id="wsRules" class="sh-rules" style="display:none">
+      <p>Einmalig nötig: In der <b>Firebase-Konsole → Firestore → Regeln</b> diesen Block innerhalb von <code>match /databases/{database}/documents { … }</code> einfügen und „Veröffentlichen“. Danach nochmal „Link erstellen“.</p>
+      <pre id="wsRulesCode"></pre>
+      <div class="cover-actions"><button class="theme-toggle" onclick="copyShareRules()">Regel kopieren</button></div>
+    </div>
+    <div class="cover-actions">
+      <button class="theme-toggle" onclick="closeWishShare();shareAsText()">&#128221; Als Text</button>
+      <button class="theme-toggle" onclick="closeWishShare()">Schließen</button>
+    </div>
+  </div>
+</div>
 <div id="valueModal" class="sheet-modal" onclick="if(event.target===this)closeValueHistory()">
   <div class="sheet-box">
     <h3>Wertverlauf</h3>
@@ -5243,7 +5326,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.36</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.37</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -5993,7 +6076,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.36',
+    appVersion: 'v2.37',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -6051,7 +6134,7 @@ function handleBackupImport(event) {
 async function applyBackup(obj) {
   showToast('Backup wird eingespielt …');
   try {
-    currentUserData.data = { Haben: cleanTab(obj.data.Haben), Brauchen: cleanTab(obj.data.Brauchen || {}) };
+    currentUserData.data = { Haben: cleanTab(obj.data.Haben), Brauchen: cleanTab(obj.data.Brauchen || {}), Wunschliste: cleanTab(obj.data.Wunschliste || {}) };
     currentUserData.meta = (obj.meta && typeof obj.meta === 'object') ? obj.meta : {};
     currentUserData.platforms = Array.isArray(obj.platforms) ? obj.platforms : [];
     currentUserData.covers = (obj.covers && typeof obj.covers === 'object') ? obj.covers : {};
@@ -6105,7 +6188,7 @@ function piecesOf(platform, games) {
   return (games || []).reduce(function(s, g) { return s + qtyOf(platform, g); }, 0);
 }
 function metaIsEmpty(m) {
-  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition;
+  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition && !m.link;
 }
 function cleanMeta(m) {
   const out = {};
@@ -6230,8 +6313,7 @@ function renameInData(tab, platform, oldName, newName) {
   const idx = arr.indexOf(oldName);
   if (idx === -1) throw new Error('Spiel nicht gefunden: ' + oldName);
   if (oldName === newName) return;
-  const other = tab === 'Haben' ? 'Brauchen' : 'Haben';
-  const keepOld = ((currentUserData.data[other] || {})[platform] || []).indexOf(oldName) !== -1;
+  const keepOld = LIST_TABS.some(function(t) { return t !== tab && ((currentUserData.data[t] || {})[platform] || []).indexOf(oldName) !== -1; });
   const merging = arr.indexOf(newName) !== -1;
   if (merging) arr.splice(idx, 1); else arr[idx] = newName;
   arr.sort(function(a, b) { return a.localeCompare(b, 'de'); });
@@ -6239,7 +6321,7 @@ function renameInData(tab, platform, oldName, newName) {
 }
 
 function forgetKeyDataIfUnused(platform, name) {
-  const inUse = ['Haben', 'Brauchen'].some(function(t) {
+  const inUse = LIST_TABS.some(function(t) {
     return ((currentUserData.data[t] || {})[platform] || []).indexOf(name) !== -1;
   });
   if (inUse) return;
@@ -6262,7 +6344,7 @@ function findInTab(tab, platform, name) {
     const name = document.getElementById('addNameInput').value.trim();
     if (!name) return _confirmAdd();
     const tab = getTabKey();
-    const other = tab === 'Haben' ? 'Brauchen' : 'Haben';
+    const other = tab === 'Haben' ? (findInTab('Brauchen', platform, name) ? 'Brauchen' : 'Wunschliste') : 'Haben';
     const same = findInTab(tab, platform, name);
     const inOther = findInTab(other, platform, name);
     if (same) {
@@ -6276,9 +6358,9 @@ function findInTab(tab, platform, name) {
       return;
     }
     if (inOther && tab === 'Haben') {
-      openModal('„' + inOther + '“ steht auf deiner Brauchen-Liste.\n\nNach Haben verschieben?', async function() {
+      openModal('„' + inOther + '“ steht auf deiner ' + other + (other === 'Brauchen' ? '-Liste' : '') + '.\n\nNach Haben verschieben?', async function() {
         await apiPost({ action: 'add', tab: 'Haben', platform: platform, game: inOther });
-        await apiPost({ action: 'delete', tab: 'Brauchen', platform: platform, game: inOther });
+        await apiPost({ action: 'delete', tab: other, platform: platform, game: inOther });
         document.getElementById('addNameInput').value = '';
         showToast('„' + inOther + '“ → Haben ✓');
         if (currentPlatform === platform) renderGames();
@@ -6286,11 +6368,13 @@ function findInTab(tab, platform, name) {
       }, 'Verschieben');
       return;
     }
-    if (inOther && tab === 'Brauchen') {
-      openModal('„' + inOther + '“ hast du schon (Haben).\n\nTrotzdem auf Brauchen setzen?', function() { _confirmAdd(); }, 'Trotzdem');
+    if (inOther && tab !== 'Haben') {
+      openModal('„' + inOther + '“ hast du schon (Haben).\n\nTrotzdem auf ' + tab + ' setzen?', function() { _confirmAdd().then(function() { if (tab === 'Wunschliste') askWishLink(platform, name); }); }, 'Trotzdem');
       return;
     }
-    return _confirmAdd();
+    const r = await _confirmAdd();
+    if (tab === 'Wunschliste') askWishLink(platform, name);
+    return r;
   };
 })();
 
@@ -6414,7 +6498,7 @@ function describeFields(f) {
 
 function allNames(platform) {
   const s = {};
-  ['Haben', 'Brauchen'].forEach(function(t) { ((data[t] || {})[platform] || []).forEach(function(g) { s[g] = 1; }); });
+  LIST_TABS.forEach(function(t) { ((data[t] || {})[platform] || []).forEach(function(g) { s[g] = 1; }); });
   return Object.keys(s);
 }
 
@@ -6447,7 +6531,7 @@ function buildMaintenance() {
   });
 
   // B) Titel-Zusätze + Notiz-Kürzel
-  ['Haben', 'Brauchen'].forEach(function(tab) {
+  LIST_TABS.forEach(function(tab) {
     Object.keys(data[tab] || {}).forEach(function(p) {
       (data[tab][p] || []).forEach(function(g) {
         const r = parseTitleExtras(g, p);
@@ -6461,7 +6545,7 @@ function buildMaintenance() {
   });
 
   // C) Tippfehler
-  ['Haben', 'Brauchen'].forEach(function(tab) {
+  LIST_TABS.forEach(function(tab) {
     Object.keys(data[tab] || {}).forEach(function(p) {
       (data[tab][p] || []).forEach(function(g) {
         const fix = TYPO_FIXES[p + '::' + g];
@@ -6783,7 +6867,7 @@ async function writeShare() {
 }
 
 // Nach jeder Speicherung den geteilten Stand mitziehen (gebündelt)
-let shareTimer = null;
+let shareTimer = null, wishShareTimer = null;
 (function() {
   const _persist = persistUserDoc;
   persistUserDoc = async function() {
@@ -6792,6 +6876,10 @@ let shareTimer = null;
     if (s && s.id) {
       clearTimeout(shareTimer);
       shareTimer = setTimeout(function() { writeShare().catch(function(e) { console.warn('Teilen-Update:', e); }); }, 5000);
+    }
+    if (wishShareId()) {
+      clearTimeout(wishShareTimer);
+      wishShareTimer = setTimeout(function() { writeWishShare().catch(function(e) { console.warn('Wunschliste-Update:', e); }); }, 5000);
     }
     return r;
   };
@@ -6895,7 +6983,7 @@ function copyShareRules() { copyText(SHARE_RULES, 'Regel kopiert ✓'); }
 // Als Text (z. B. für WhatsApp): aktuelle Liste des offenen Tabs
 async function shareAsText() {
   const tab = getTabKey();
-  const lines = [(tab === 'Haben' ? '🎮 Meine Sammlung' : '🔎 Suche folgende Spiele') + (currentUserData.displayName ? ' (' + currentUserData.displayName + ')' : ''), ''];
+  const lines = [(tab === 'Haben' ? '🎮 Meine Sammlung' : tab === 'Wunschliste' ? '🎁 Meine Wunschliste' : '🔎 Suche folgende Spiele') + (currentUserData.displayName ? ' (' + currentUserData.displayName + ')' : ''), ''];
   const keys = platformOrder.concat(Object.keys(data[tab] || {}).filter(function(k) { return platformOrder.indexOf(k) === -1; }));
   keys.forEach(function(p) {
     const games = ((data[tab] || {})[p] || []).filter(Boolean);
@@ -6904,7 +6992,8 @@ async function shareAsText() {
     games.forEach(function(g) {
       const q = qtyOf(p, g), e = editionOf(p, g), z = zustandEnabled(p) ? getZustand(g, p) : '';
       const extra = [q > 1 ? q + '×' : '', e, z === 'cib' ? 'CIB' : z === 'sealed' ? 'Sealed' : ''].filter(Boolean).join(', ');
-      lines.push('• ' + g + (extra ? ' (' + extra + ')' : ''));
+      const lk = tab === 'Wunschliste' ? wishLinkOf(p, g) : '';
+      lines.push('• ' + g + (extra ? ' (' + extra + ')' : '') + (lk ? '\n  ' + lk : ''));
     });
     lines.push('');
   });
@@ -6912,6 +7001,173 @@ async function shareAsText() {
   if (navigator.share) { try { await navigator.share({ text: text }); return; } catch(e) { if (e.name === 'AbortError') return; } }
   copyText(text, 'Liste kopiert ✓');
 }
+
+// ══════════════════════════════════════════════════════
+// WUNSCHLISTE (v2.37) – Angebots-Links + öffentlicher Link
+// ══════════════════════════════════════════════════════
+function wishLinkOf(platform, name) { const l = metaOf(platform, name).link; return (typeof l === 'string' && /^https?:\/\//i.test(l)) ? l : ''; }
+function linkHost(u) {
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, '');
+    if (/(^|\.)ebay\.|^ebay\.us$/i.test(h)) return 'eBay';
+    if (/kleinanzeigen/i.test(h)) return 'Kleinanzeigen';
+    if (/vinted/i.test(h)) return 'Vinted';
+    if (/amazon|amzn/i.test(h)) return 'Amazon';
+    return h.length > 16 ? h.slice(0, 15) + '…' : h;
+  } catch(e) { return 'Link'; }
+}
+// Aus geteiltem Text (z. B. „Schau dir das an: https://ebay.us/…“) die Adresse ziehen
+function extractUrl(t) {
+  const m = String(t || '').match(/https?:\/\/[^\s<>"']+/i);
+  if (m) return m[0].replace(/[),.;!?]+$/, '');
+  const w = String(t || '').trim();
+  if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(w)) return 'https://' + w;
+  return '';
+}
+
+let wlTarget = null;   // { platform, name }
+function openWishLinkFor(platform, name) {
+  wlTarget = { platform: platform, name: name };
+  document.getElementById('wlGame').textContent = name + ' · ' + ((platforms[platform] && platforms[platform].label) || platform);
+  const cur = wishLinkOf(platform, name);
+  document.getElementById('wlInput').value = cur;
+  document.getElementById('wlRemove').style.display = cur ? '' : 'none';
+  document.getElementById('wishLinkModal').classList.add('open');
+  if (!(window.matchMedia && matchMedia('(pointer: coarse)').matches)) setTimeout(function() { document.getElementById('wlInput').focus(); }, 50);
+}
+function openWishLink(index) {
+  const name = (getTabData()[currentPlatform] || [])[index];
+  if (name) openWishLinkFor(currentPlatform, name);
+}
+function askWishLink(platform, name) {
+  const real = findInTab('Wunschliste', platform, name);
+  if (real && !wishLinkOf(platform, real)) openWishLinkFor(platform, real);
+}
+function closeWishLink() { document.getElementById('wishLinkModal').classList.remove('open'); wlTarget = null; }
+async function pasteWishLink() {
+  try {
+    const t = await navigator.clipboard.readText();
+    const u = extractUrl(t);
+    if (!u) { showToast('Kein Link in der Zwischenablage', true); return; }
+    document.getElementById('wlInput').value = u;
+  } catch(e) { showToast('Bitte lange ins Feld tippen → Einfügen', true); document.getElementById('wlInput').focus(); }
+}
+function searchWishOnEbay() {
+  if (!wlTarget) return;
+  const cfg = platforms[wlTarget.platform] || {};
+  const term = cfg.ebay !== undefined ? cfg.ebay : (cfg.label || wlTarget.platform);
+  window.open('https://www.ebay.de/sch/i.html?_nkw=' + encodeURIComponent(wlTarget.name + (term ? ' ' + term : '')), '_blank');
+}
+async function setWishLink(link) {
+  const t = wlTarget; if (!t) return;
+  closeWishLink();
+  try {
+    await setMetaFields(t.platform, t.name, { link: link });
+    showToast(link ? 'Link gespeichert ✓' : 'Link entfernt');
+    if (currentTab === 'wunsch' && currentPlatform === t.platform) {
+      const i = (getTabData()[t.platform] || []).indexOf(t.name);
+      if (i > -1) refreshGameRow(i); else renderGames();
+    }
+    updateWishBar();
+  } catch(e) { showToast('Fehler: ' + (e.message || e), true); }
+}
+function saveWishLink() {
+  const raw = document.getElementById('wlInput').value;
+  if (!raw.trim()) { setWishLink(''); return; }
+  const u = extractUrl(raw);
+  if (!u) { showToast('Das sieht nicht nach einem Link aus', true); return; }
+  setWishLink(u);
+}
+function removeWishLink() { setWishLink(''); }
+
+function updateWishBar() {
+  const el = document.getElementById('wishBarSub'); if (!el) return;
+  const w = (data && data.Wunschliste) || {};
+  let n = 0, withLink = 0;
+  Object.keys(w).forEach(function(p) { (w[p] || []).forEach(function(g) { if (!g) return; n++; if (wishLinkOf(p, g)) withLink++; }); });
+  el.textContent = !n ? 'Für Geburtstag & Weihnachten – mit Direktlink zum Angebot.'
+    : n + ' Wunsch' + (n === 1 ? '' : 'e') + ' · ' + withLink + ' mit Link' + (wishShareId() ? ' · öffentlich geteilt' : '');
+}
+
+// Öffentlicher Link: eigenes Dokument in „shares“, enthält nur die Wunschliste
+function wishShareId() { return (currentUserData && currentUserData.wishShare && currentUserData.wishShare.id) || null; }
+function buildWishSnapshot() {
+  const snap = buildShareSnapshot({ haben: false, brauchen: false });
+  const out = {};
+  Object.keys(data.Wunschliste || {}).forEach(function(p) {
+    const games = (data.Wunschliste[p] || []).filter(Boolean);
+    if (!games.length) return;
+    out[p] = games.map(function(g) {
+      const row = { n: g };
+      const e = editionOf(p, g); if (e) row.e = e;
+      const z = zustandEnabled(p) ? getZustand(g, p) : ''; if (z && z !== 'modul') row.z = z;
+      const c = coverEnabled(p) ? knownCover(p, g) : ''; if (c) row.c = c;
+      const l = wishLinkOf(p, g); if (l) row.l = l;
+      return row;
+    });
+  });
+  snap.lists = { Wunschliste: out };
+  snap.kind = 'wish';
+  return snap;
+}
+async function writeWishShare() {
+  const id = wishShareId(); if (!id) return;
+  await db.collection('shares').doc(id).set(buildWishSnapshot());
+}
+function renderWishShare() {
+  const id = wishShareId();
+  document.getElementById('wsOn').style.display = id ? '' : 'none';
+  document.getElementById('wsOff').style.display = id ? 'none' : '';
+  if (id) document.getElementById('wsLink').value = shareUrl(id);
+  document.getElementById('wsRules').style.display = 'none';
+}
+function openWishShare() {
+  if (!currentUserData) { showToast('Bitte zuerst einloggen', true); return; }
+  renderWishShare();
+  document.getElementById('wishShareModal').classList.add('open');
+}
+function closeWishShare() { document.getElementById('wishShareModal').classList.remove('open'); }
+async function enableWishShare() {
+  if (!navigator.onLine) { showToast('Offline – Link erst online möglich', true); return; }
+  const id = wishShareId() || randomId(10);
+  const btn = document.getElementById('wsCreate');
+  btn.disabled = true;
+  try {
+    currentUserData.wishShare = { id: id };
+    await db.collection('shares').doc(id).set(buildWishSnapshot());
+    await currentUserDocRef.update({ wishShare: currentUserData.wishShare });
+    renderWishShare(); updateWishBar();
+    showToast('Link erstellt ✓');
+  } catch(e) {
+    currentUserData.wishShare = null;
+    console.warn(e);
+    if (String(e.code || e.message).indexOf('permission') !== -1) {
+      document.getElementById('wsRules').style.display = '';
+      document.getElementById('wsRulesCode').textContent = SHARE_RULES;
+    } else showToast('Fehler: ' + (e.message || e), true);
+  }
+  btn.disabled = false;
+}
+function disableWishShare() {
+  const id = wishShareId(); if (!id) return;
+  openModal('Wunschlisten-Link wirklich deaktivieren?\n\nWer ihn hat, sieht danach nichts mehr. Ein neuer Link bekommt eine neue Adresse.', async function() {
+    try {
+      await db.collection('shares').doc(id).delete();
+      currentUserData.wishShare = null;
+      await currentUserDocRef.update({ wishShare: null });
+      renderWishShare(); updateWishBar();
+      showToast('Link deaktiviert');
+    } catch(e) { showToast('Fehler: ' + (e.message || e), true); }
+  }, 'Deaktivieren');
+}
+async function sendWishShare() {
+  const id = wishShareId(); if (!id) return;
+  const url = shareUrl(id);
+  const title = 'Wunschliste von ' + (currentUserData.displayName || 'mir');
+  if (navigator.share) { try { await navigator.share({ title: title, text: '🎁 ' + title, url: url }); return; } catch(e) { if (e.name === 'AbortError') return; } }
+  copyText(url, 'Link kopiert ✓');
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { closeWishLink(); closeWishShare(); } });
 
 </script>
 <script>

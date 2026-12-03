@@ -41,6 +41,11 @@
   .b.e { border: 1px solid var(--border); color: var(--text-dim); }
   .b.z-cib { background: #2E6FD9; color: #fff; }
   .b.z-sealed { background: #8B5CF6; color: #fff; }
+  .buy { font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 16px; background: var(--accent); color: #fff; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
+  .buy:hover { opacity: 0.85; }
+  .buy.s { background: transparent; color: var(--text-dim); border: 1px solid var(--border); font-weight: 500; }
+  .wish-note { font-size: 13px; color: var(--text-dim); line-height: 1.5; margin: 18px 0 14px; padding: 12px 14px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+  @media (max-width: 480px) { .row { flex-wrap: wrap; } .row .name { flex-basis: calc(100% - 40px); } .buy { margin-left: 40px; } .buy.s { margin-left: 0; } }
   .msg { text-align: center; color: var(--text-dim); padding: 60px 0; font-size: 14px; line-height: 1.6; }
   footer { text-align: center; margin-top: 30px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; }
 </style>
@@ -52,6 +57,7 @@
     <p id="sub">lädt …</p>
   </header>
   <div class="tabs" id="tabs"></div>
+  <div class="wish-note" id="wishNote" style="display:none">Hier stehen Spiele, über die ich mich zum Geburtstag oder zu Weihnachten freuen würde. Bei den meisten ist direkt ein Angebot verlinkt – einfach auf „Ansehen“ tippen.</div>
   <input class="search" id="search" type="search" placeholder="Spiel suchen …" oninput="render()" style="display:none">
   <div id="list"><div class="msg">Lade Sammlung …</div></div>
   <footer>Erstellt mit COLLECT</footer>
@@ -83,6 +89,10 @@ function platCol(hex) {
   return L > 0.3 ? _mix(hex, Math.min(0.45, (L-0.3)*1.6+0.15), 0) : hex;
 }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function safeUrl(u) { return (typeof u === 'string' && /^https?:\/\//i.test(u)) ? u : ''; }
+function host(u) {
+  try { const h = new URL(u).hostname.replace(/^www\./, ''); if (/(^|\.)ebay\.|^ebay\.us$/i.test(h)) return 'eBay'; if (/kleinanzeigen/i.test(h)) return 'Kleinanzeigen'; if (/vinted/i.test(h)) return 'Vinted'; if (/amazon|amzn/i.test(h)) return 'Amazon'; return ''; } catch (e) { return ''; }
+}
 function thumb(u) { return 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=96&h=128&fit=cover&output=webp&q=70'; }
 function count(list) { let n = 0; for (const p in list) list[p].forEach(function(g) { n += g.q || 1; }); return n; }
 
@@ -98,16 +108,20 @@ async function load() {
     for (const k in f) SHARE[k] = dec(f[k]);
   } catch (e) { fail('Konnte nicht geladen werden. Bitte später erneut versuchen.'); return; }
   const name = SHARE.name || '';
-  document.title = name ? 'Spielesammlung von ' + name : 'Spielesammlung';
-  document.getElementById('title').textContent = name ? name + (/[sxzß]$/i.test(name) ? '’' : 's') + ' Sammlung' : 'Spielesammlung';
+  const wish = SHARE.kind === 'wish';
+  const gen = name ? name + (/[sxzß]$/i.test(name) ? '’' : 's') + ' ' : '';
+  document.title = wish ? (name ? 'Wunschliste von ' + name : 'Wunschliste') : (name ? 'Spielesammlung von ' + name : 'Spielesammlung');
+  document.getElementById('title').textContent = wish ? (gen ? gen + 'Wunschliste' : 'Wunschliste') : (gen ? gen + 'Sammlung' : 'Spielesammlung');
+  if (wish) document.getElementById('wishNote').style.display = '';
   const d = SHARE.updated ? new Date(SHARE.updated) : null;
   document.getElementById('sub').textContent = d ? 'Stand ' + d.toLocaleDateString('de-DE') : '';
   const tabs = Object.keys(SHARE.lists || {}).sort();   // Brauchen, Haben
-  const order = ['Haben', 'Brauchen'].filter(function(t) { return tabs.indexOf(t) !== -1; });
+  const order = ['Wunschliste', 'Haben', 'Brauchen'].filter(function(t) { return tabs.indexOf(t) !== -1; });
   TAB = order[0];
   document.getElementById('tabs').innerHTML = order.map(function(t) {
-    return '<button class="tab" data-t="' + t + '" onclick="TAB=\'' + t + '\';render()">' + (t === 'Haben' ? 'Sammlung' : 'Gesucht') + ' · ' + count(SHARE.lists[t]) + '</button>';
+    return '<button class="tab" data-t="' + t + '" onclick="TAB=\'' + t + '\';render()">' + (t === 'Haben' ? 'Sammlung' : t === 'Wunschliste' ? 'Wünsche' : 'Gesucht') + ' · ' + count(SHARE.lists[t]) + '</button>';
   }).join('');
+  if (order.length < 2) document.getElementById('tabs').style.display = 'none';
   document.getElementById('search').style.display = '';
   render();
 }
@@ -126,7 +140,7 @@ function render() {
     if (q) games = games.filter(function(g) { return g.n.toLowerCase().indexOf(q) !== -1; });
     if (!games.length) return;
     const label = (SHARE.labels || {})[p] || p, col = platCol((SHARE.colors || {})[p] || '');
-    h += '<details class="plat"' + (q || Object.keys(list).length <= 2 ? ' open' : '') + ' style="border-left-color:' + esc(col || 'var(--border)') + '">' +
+    h += '<details class="plat"' + (q || TAB === 'Wunschliste' || Object.keys(list).length <= 2 ? ' open' : '') + ' style="border-left-color:' + esc(col || 'var(--border)') + '">' +
          '<summary style="color:' + esc(col || 'var(--text)') + '">' + esc(label) + '<span>' + games.reduce(function(s, g) { return s + (g.q || 1); }, 0) + '</span></summary>';
     games.forEach(function(g) {
       h += '<div class="row"><div class="thumb">' + (g.c ? '<img loading="lazy" src="' + esc(thumb(g.c)) + '" alt="">' : '') + '</div>' +
@@ -134,11 +148,17 @@ function render() {
            (g.q > 1 ? '<span class="b q">' + g.q + '×</span>' : '') +
            (g.e ? '<span class="b e">' + esc(g.e) + '</span>' : '') +
            (g.z === 'cib' ? '<span class="b z-cib">CIB</span>' : g.z === 'sealed' ? '<span class="b z-sealed">SEALED</span>' : '') +
+           (TAB === 'Wunschliste' ? buyBtn(g, label) : '') +
            '</div>';
     });
     h += '</details>';
   });
   document.getElementById('list').innerHTML = h || '<div class="msg">Nichts gefunden.</div>';
+}
+function buyBtn(g, plat) {
+  const u = safeUrl(g.l);
+  if (u) { const h = host(u); return '<a class="buy" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + (h ? 'Bei ' + esc(h) + ' ansehen' : 'Angebot ansehen') + ' ↗</a>'; }
+  return '<a class="buy s" href="https://www.ebay.de/sch/i.html?_nkw=' + encodeURIComponent(g.n + ' ' + plat) + '" target="_blank" rel="noopener noreferrer">Auf eBay suchen</a>';
 }
 load();
 </script>
