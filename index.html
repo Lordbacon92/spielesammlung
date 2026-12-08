@@ -5662,7 +5662,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.41</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.42</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6412,7 +6412,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.41',
+    appVersion: 'v2.42',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7104,17 +7104,17 @@ function closeValueHistory() { document.getElementById('valueModal').classList.r
 // ── Eingesetzt (Kaufpreise, sonst Ø-Marktpreis) vs. Marktwert heute (v2.41) ──
 function investData() {
   const haben = (data && data.Haben) || {};
-  const out = { paid: 0, avg: 0, nAvg: 0, nPaid: 0, market: 0, base: 0, steps: [] };
+  const out = { paid: 0, avg: 0, nAvg: 0, nPaid: 0, market: 0, mPaid: 0, base: 0, steps: [] };
   Object.keys(haben).forEach(function(p) {
     (haben[p] || []).forEach(function(g) {
       const est = estimateGamePrice(g, p) * qtyOf(p, g);
       out.market += est;
       const pd = paidOf(p, g);
       if (pd) {
-        out.paid += pd.paid; out.nPaid++;
+        out.paid += pd.paid; out.nPaid++; out.mPaid += est;
         if (pd.at) out.steps.push({ t: new Date(pd.at + 'T12:00:00').getTime(), v: pd.paid });
         else out.base += pd.paid;
-      } else { out.avg += est; out.nAvg++; out.base += est; }
+      } else { out.avg += est; out.nAvg++; }
     });
   });
   out.steps.sort(function(a, b) { return a.t - b.t; });
@@ -7122,20 +7122,21 @@ function investData() {
 }
 function renderInvest() {
   const d = investData();
-  const cost = d.paid + d.avg, diff = d.market - cost, max = Math.max(cost, d.market) || 1;
+  const cost = d.paid, diff = d.mPaid - cost, max = Math.max(cost, d.mPaid) || 1;
   const pct = function(v) { return (v / max * 100).toFixed(2) + '%'; };
-  let h = '<div class="iv-head">EINGESETZT VS. MARKTWERT HEUTE</div>' +
+  if (!d.nPaid) return '<div class="iv-head">BEZAHLT VS. MARKTWERT</div><div class="sheet-sub">Noch keine Kaufpreise eingetragen.</div>';
+  let h = '<div class="iv-head">BEZAHLT VS. MARKTWERT HEUTE</div>' +
+    '<div class="sheet-sub">Für die ' + nSp(d.nPaid) + ' mit eingetragenem Kaufpreis.</div>' +
     '<div class="iv-bars">' +
-      '<div class="iv-row"><span>Eingesetzt</span><div class="iv-track"><div class="iv-seg iv-paid" style="width:' + pct(d.paid) + '"></div><div class="iv-seg iv-avg" style="width:' + pct(d.avg) + '"></div></div><b>' + fmtEuro(Math.round(cost)) + '</b></div>' +
-      '<div class="iv-row"><span>Marktwert</span><div class="iv-track"><div class="iv-seg iv-mkt" style="width:' + pct(d.market) + '"></div></div><b>' + fmtEuro(Math.round(d.market)) + '</b></div>' +
+      '<div class="iv-row"><span>Bezahlt</span><div class="iv-track"><div class="iv-seg iv-paid" style="width:' + pct(cost) + '"></div></div><b>' + fmtPaid(cost) + '</b></div>' +
+      '<div class="iv-row"><span>Marktwert</span><div class="iv-track"><div class="iv-seg iv-mkt" style="width:' + pct(d.mPaid) + '"></div></div><b>' + fmtEuro(Math.round(d.mPaid)) + '</b></div>' +
     '</div>' +
-    '<div class="iv-legend"><span><i class="iv-paid"></i>Kaufpreise (' + nSp(d.nPaid) + ')</span><span><i class="iv-avg"></i>Ø-Marktpreis statt Kaufpreis (' + nSp(d.nAvg) + ')</span><span><i class="iv-mkt"></i>Marktwert</span></div>' +
-    '<div class="sheet-sub">Differenz: <b class="' + (diff >= 0 ? 'sp-pos' : 'sp-neg') + '">' + (diff >= 0 ? '+' : '−') + fmtEuro(Math.round(Math.abs(diff))) + '</b> gegenüber dem, was die Sammlung gekostet hat.</div>';
+    '<div class="sheet-sub" style="margin-top:6px">Differenz: <b class="' + (diff >= 0 ? 'sp-pos' : 'sp-neg') + '">' + (diff >= 0 ? '+' : '−') + fmtEuro(Math.round(Math.abs(diff))) + '</b>. Die übrigen ' + d.nAvg + ' Einträge ohne Kaufpreis sind heute ca. ' + fmtEuro(Math.round(d.avg)) + ' wert und zählen hier nicht mit.</div>';
   // Verlauf: Kosten wachsen mit jedem Kauf, gestrichelt der Marktwert heute
   const now = Date.now();
   const t0 = d.steps.length ? Math.min(d.steps[0].t, now - 30 * 864e5) : now - 365 * 864e5;
   const W = 600, H = 200, L = 64, R = 12, T = 14, B = 28;
-  const vmax = Math.max(cost, d.market) * 1.06, vmin = Math.max(0, d.base * 0.94);
+  const vmax = Math.max(cost, d.mPaid) * 1.06, vmin = 0;
   const x = function(t) { return L + (t - t0) / (now - t0) * (W - L - R); };
   const y = function(v) { return T + (1 - (v - vmin) / ((vmax - vmin) || 1)) * (H - T - B); };
   let acc = d.base, path = 'M' + x(t0).toFixed(1) + ' ' + y(acc).toFixed(1);
@@ -7153,7 +7154,7 @@ function renderInvest() {
     grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" class="vh-grid"/>' +
             '<text x="' + (L - 6) + '" y="' + yy + '" class="vh-ylab" text-anchor="end" dominant-baseline="middle">' + fmtAxis(v) + '</text>';
   }
-  const ym = y(d.market).toFixed(1);
+  const ym = y(d.mPaid).toFixed(1);
   h += '<svg viewBox="0 0 ' + W + ' ' + H + '" class="vh-svg" role="img" aria-label="Kosten der Sammlung über die Zeit im Vergleich zum Marktwert heute">' + grid +
     '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ym + '" y2="' + ym + '" class="iv-mline"/>' +
     '<text x="' + (W - R) + '" y="' + (ym - 6) + '" class="iv-mlab" text-anchor="end">Marktwert heute</text>' +
@@ -7161,7 +7162,7 @@ function renderInvest() {
     '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(new Date(t0)) + '</text>' +
     '<text x="' + (W - R) + '" y="' + (H - 8) + '" class="vh-xlab" text-anchor="end">heute</text>' +
   '</svg>' +
-  '<div class="sheet-sub">Schwarze Linie: was die Sammlung gekostet hat, mit jedem Kauf mit Datum steigt sie. Spiele ohne Kaufdatum zählen ab Anfang.</div>';
+  '<div class="sheet-sub">Linie: deine Ausgaben über die Zeit, mit jedem Kauf steigt sie. Gestrichelt: was genau diese Spiele heute wert sind.</div>';
   return h;
 }
 
