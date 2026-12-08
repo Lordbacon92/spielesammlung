@@ -7277,7 +7277,7 @@ function renderValueChart(pts, marks, tStart) {
             '<text x="' + (L - 6) + '" y="' + yy + '" class="vh-ylab" text-anchor="end" dominant-baseline="middle">' + fmtAxis(v) + '</text>';
   }
   const path = pts.map(function(p, i) { return (i ? 'L' : 'M') + x(p.d.getTime()).toFixed(1) + ' ' + y(p.v).toFixed(1); }).join(' ');
-  const area = path + ' L' + x(t1).toFixed(1) + ' ' + (H - B) + ' L' + x(t0).toFixed(1) + ' ' + (H - B) + ' Z';
+  const area = path + ' L' + x(pts[pts.length - 1].d.getTime()).toFixed(1) + ' ' + (H - B) + ' L' + x(pts[0].d.getTime()).toFixed(1) + ' ' + (H - B) + ' Z';
   const xl = '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(new Date(t0), !!tStart) + '</text>' +
              '<text x="' + (W - R) + '" y="' + (H - 8) + '" class="vh-xlab" text-anchor="end">' + fmtDate(pts[pts.length - 1].d) + '</text>';
   const lastP = pts[pts.length - 1];
