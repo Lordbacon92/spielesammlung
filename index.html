@@ -7106,8 +7106,7 @@ function investData() {
   const haben = (data && data.Haben) || {};
   const out = { paid: 0, avg: 0, nAvg: 0, nPaid: 0, market: 0, base: 0, steps: [] };
   Object.keys(haben).forEach(function(p) {
-    if (p === 'Konsole/Parts') return;
-    Array.from(new Set(haben[p] || [])).forEach(function(g) {
+    (haben[p] || []).forEach(function(g) {
       const est = estimateGamePrice(g, p) * qtyOf(p, g);
       out.market += est;
       const pd = paidOf(p, g);
