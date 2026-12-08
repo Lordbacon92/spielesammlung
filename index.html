@@ -3607,7 +3607,7 @@ async function loadBackups() {
   try {
     const q = await currentUserDocRef.collection('backups').orderBy(firebase.firestore.FieldPath.documentId(), 'desc').get();
     backupList = q.docs.map(function(d) { const o = d.data() || {}; const c = countGames(o.data || { Haben: {}, Brauchen: {} }); return { id: d.id, at: o.exportedAt, note: o.note || '', h: c.h, b: c.b }; });
-  } catch(e) { backupList = []; if (el) el.innerHTML = '<div class="vh-empty">Sicherungen konnten nicht geladen werden.</div>'; return; }
+  } catch(e) { backupList = []; if (el) el.innerHTML = e && e.code === 'permission-denied' ? rulesHint('Die App darf noch keine Sicherungen anlegen.') : '<div class="vh-empty">Sicherungen konnten nicht geladen werden.</div>'; return; }
   renderBackups();
 }
 function renderBackups() {
@@ -3914,7 +3914,13 @@ function loadLivePrices() {
     });
     LIVE = { weeks: weeks, latest: latest };
     updateValueDisplay();
-  }).catch(function(e) { console.warn('Live-Preise:', e); });
+  }).catch(function(e) { console.warn('Live-Preise:', e); LIVE.err = e && e.code; });
+}
+// Hinweis, wenn die Firestore-Regeln Unterordner (prices, backups) noch nicht erlauben
+const OWN_RULE = 'match /users/{uid}/{document=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}';
+function rulesHint(what) {
+  return '<div class="sh-rules"><b>Einmal nötig:</b> ' + what + ' In der <b>Firebase-Konsole → Firestore → Regeln</b> diesen Block innerhalb von <code>match /databases/{database}/documents { … }</code> einfügen und „Veröffentlichen“:' +
+    '<pre>' + OWN_RULE.replace(/</g, '&lt;') + '</pre><button type="button" class="theme-toggle" onclick="navigator.clipboard.writeText(OWN_RULE).then(function(){showToast(\'Regel kopiert ✓\')})">Regel kopieren</button></div>';
 }
 function liveRow(name, platform) { return LIVE.latest[platform + '::' + name] || null; }
 
@@ -6041,7 +6047,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.53</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.54</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6791,7 +6797,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.53',
+    appVersion: 'v2.54',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7608,6 +7614,7 @@ function renderMovers() {
   const m = priceMovers();
   const clsTxt = { modul: 'lose', cib: 'komplett', sealed: 'sealed' };
   let h = '<div class="vh-sec"><h4><span>PREIS-BEWEGUNGEN (EBAY)</span><span>' + m.tracked + ' / ' + m.total + ' Spiele</span></h4>';
+  if (LIVE.err === 'permission-denied') return h + rulesHint('Die App darf die eBay-Preise des Scanners noch nicht lesen.') + '</div>';
   if (m.nWeeks < 2) {
     h += '<div class="vh-empty">' + (m.nWeeks ? 'Der Scanner sammelt seit ' + m.since.replace('-W', ' · KW ') + ' wöchentlich eBay-Preise für deine Spiele. Bewegungen erscheinen ab der zweiten Woche.' : 'Der Deal-Scanner sammelt ab jetzt wöchentlich eBay-Preise für deine Spiele. Bewegungen erscheinen ab der zweiten Woche.') + '</div></div>';
     return h;
