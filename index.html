@@ -1757,6 +1757,35 @@
   .vh-stats div { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
   .vh-stats small { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-dim); }
   .vh-stats b { font-size: 15px; }
+  /* ── Wertverlauf-Dashboard (v2.44) ── */
+  .vh-box { overflow-y: auto; max-width: 640px; }
+  .vh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 520px) { .vh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .vh-stats b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vh-stats em { display: block; font-style: normal; font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vh-sec { margin-top: 14px; }
+  .vh-sec h4 { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 2px; color: var(--text-dim); margin: 0 0 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .vh-tl { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; }
+  .vh-tl::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+  .vh-tl li { position: relative; padding: 0 0 12px 10px; }
+  .vh-tl li:last-child { padding-bottom: 0; }
+  .vh-tl .mk { position: absolute; left: -18px; top: 1px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); border: 2px solid var(--value); color: var(--value); font: 700 9px/12px var(--font-mono); text-align: center; }
+  .vh-tl .mk.buy { border-color: var(--text); color: var(--text); }
+  .vh-tl .mk.top { background: var(--value); color: var(--surface); }
+  .vh-tl b { font-size: 14px; display: block; }
+  .vh-tl small { font-size: 12px; color: var(--text-dim); }
+  .vh-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .vh-bar:last-child { border-bottom: none; }
+  .vh-bar .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vh-bar .nm small { color: var(--text-dim); font-size: 11px; margin-left: 4px; }
+  .vh-bar .vl { font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .vh-bar .tr { grid-column: 1 / -1; height: 6px; background: var(--bg2); }
+  .vh-bar .tr i { display: block; height: 100%; background: var(--value); }
+  .vh-bar .tr i.pd { background: var(--text-dim); }
+  .vh-up { color: #1E7A41; font-weight: 600; } [data-theme="dark"] .vh-up { color: #3DDC84; }
+  .vh-ms circle { fill: var(--surface); stroke: var(--value); stroke-width: 2; }
+  .vh-ms text { font: 700 10px var(--font-mono); fill: var(--value); }
+  .vh-empty { font-size: 13px; color: var(--text-dim); }
   .vh-cross { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
   .vh-hdot { fill: var(--value); stroke: var(--surface); stroke-width: 2; }
   .vh-tip { display: none; position: absolute; top: 0; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 11px; padding: 5px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; text-align: center; }
@@ -5648,7 +5677,7 @@ function renderLoans() {
 </div>
 
 <div id="valueModal" class="sheet-modal" onclick="if(event.target===this)closeValueHistory()">
-  <div class="sheet-box">
+  <div class="sheet-box vh-box">
     <h3>Wertverlauf</h3>
     <div class="vh-top">
       <div><div class="vh-now" id="vhNow">–</div><div class="vh-chip" id="vhDelta"></div></div>
@@ -5656,12 +5685,13 @@ function renderLoans() {
     </div>
     <div class="vh-wrap" id="vhChart"></div>
     <div class="vh-stats" id="vhStats"></div>
-    <p class="sheet-sub">Geschätzter Wert deiner Haben-Liste nach Ø-Marktpreisen je Spiel und Zustand. Wird bei jeder Änderung gespeichert, ältere Tage werden zu Monatswerten zusammengefasst.</p>
+    <div id="vhMore"></div>
+    <p class="sheet-sub">Wert nach Ø-Marktpreisen je Spiel und Zustand. Wird bei jeder Änderung gespeichert, ältere Tage werden zu Monatswerten zusammengefasst.</p>
     <div class="cover-actions"><button class="theme-toggle" onclick="closeValueHistory()">Schließen</button></div>
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.43</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.44</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6411,7 +6441,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.43',
+    appVersion: 'v2.44',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7121,18 +7151,113 @@ function renderVh() {
     chip.textContent = (diff >= 0 ? '▲ +' : '▼ −') + fmtEuro(Math.abs(diff)) + ' (' + (diff >= 0 ? '+' : '−') + Math.abs(pc).toFixed(1).replace('.', ',') + ' %) seit ' + fmtDate(pts[0].d, true);
     chip.className = 'vh-chip ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '');
   } else { chip.textContent = 'Der Verlauf startet heute und füllt sich automatisch.'; chip.className = 'vh-chip'; }
-  document.getElementById('vhChart').innerHTML = pts.length > 1 ? renderValueChart(pts) : '';
-  if (pts.length > 1) {
-    const hi = pts.reduce(function(a, b) { return b.v > a.v ? b : a; }), lo = pts.reduce(function(a, b) { return b.v < a.v ? b : a; });
-    document.getElementById('vhStats').innerHTML =
-      '<div><small>HÖCHSTER</small><b>' + fmtEuro(hi.v) + '</b></div>' +
-      '<div><small>NIEDRIGSTER</small><b>' + fmtEuro(lo.v) + '</b></div>' +
-      '<div><small>SPIELE</small><b>' + totalPieces() + '</b></div>';
-  } else document.getElementById('vhStats').innerHTML = '';
+  const ds = vhDashData(all);
+  document.getElementById('vhChart').innerHTML = pts.length > 1 ? renderValueChart(pts, ds.milestones) : '';
+  const hi = all.length ? all.reduce(function(a, b) { return b.v > a.v ? b : a; }) : { v: cur };
+  const top = ds.top[0];
+  document.getElementById('vhStats').innerHTML =
+    '<div><small>SPIELE</small><b>' + ds.count + '</b><em>' + ds.platforms + ' Plattformen</em></div>' +
+    '<div><small>Ø PRO SPIEL</small><b>' + fmtEuro(ds.count ? Math.round(cur / ds.count) : 0) + '</b><em>Marktwert</em></div>' +
+    '<div><small>HÖCHSTSTAND</small><b>' + fmtEuro(Math.max(hi.v, cur)) + '</b><em>' + (hi.d ? fmtDate(hi.d, true) : 'heute') + '</em></div>' +
+    '<div><small>WERTVOLLSTES</small><b>' + (top ? fmtEuro(top.v) : '–') + '</b><em>' + (top ? vhEsc(top.g) : '') + '</em></div>';
+  document.getElementById('vhMore').innerHTML = renderVhMore(ds);
+}
+function vhEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function vhPlat(p) { return (platforms[p] && platforms[p].label) || p; }
+// Alles, was das Dashboard braucht, aus den eigenen Daten
+function vhDashData(hist) {
+  const haben = (data && data.Haben) || {};
+  const games = [], buys = [], platVal = {};
+  Object.keys(haben).forEach(function(p) {
+    (haben[p] || []).forEach(function(g) {
+      const v = estimateGamePrice(g, p) * qtyOf(p, g);
+      platVal[p] = (platVal[p] || 0) + v;
+      if (p === 'Konsole/Parts') return;
+      games.push({ p: p, g: g, v: v });
+      const pd = paidOf(p, g);
+      if (pd && pd.at) buys.push({ p: p, g: g, v: v, paid: pd.paid, t: new Date(pd.at + 'T12:00:00').getTime(), at: pd.at });
+    });
+  });
+  const top = games.slice().sort(function(a, b) { return b.v - a.v; }).slice(0, 8);
+  // Teurer geworden: heutiger Ø-Marktpreis klar über dem bezahlten Preis (nur Käufe mit Preis > 0)
+  const risers = buys.filter(function(b) { return b.paid > 0 && b.v >= b.paid * 1.25 && b.v - b.paid >= 10; })
+    .sort(function(a, b) { return (b.v - b.paid) - (a.v - a.paid); }).slice(0, 8);
+  // Meilensteine
+  const ms = [];
+  const sorted = hist.slice().sort(function(a, b) { return a.d - b.d; });
+  if (sorted.length) {
+    const startV = sorted[0].v, startN = sorted[0].n;
+    [1000, 2500, 5000, 7500, 10000, 12500, 15000, 17500, 20000, 25000, 30000, 40000, 50000].forEach(function(th) {
+      if (startV >= th) return;
+      const hit = sorted.find(function(h) { return h.v >= th; });
+      if (hit) ms.push({ t: hit.d.getTime(), v: hit.v, kind: 'val', title: 'Wert über ' + fmtEuro(th), sub: fmtDate(hit.d, true) });
+    });
+    [100, 250, 500, 600, 650, 700, 750, 800, 900, 1000].forEach(function(th) {
+      if (startN >= th) return;
+      const hit = sorted.find(function(h) { return h.n >= th; });
+      if (hit) ms.push({ t: hit.d.getTime(), v: hit.v, kind: 'val', title: th + ' Spiele in der Sammlung', sub: fmtDate(hit.d, true) });
+    });
+  }
+  const valAt = function(t) {
+    let v = null; sorted.forEach(function(h) { if (h.d.getTime() <= t) v = h.v; });
+    return v === null && sorted.length && t >= sorted[0].d.getTime() ? sorted[0].v : v;
+  };
+  if (buys.length) {
+    const firstBuy = buys.slice().sort(function(a, b) { return a.t - b.t; })[0];
+    ms.push({ t: firstBuy.t, v: valAt(firstBuy.t), kind: 'buy', title: 'Erster eingetragener Kauf: ' + firstBuy.g, sub: vhPlat(firstBuy.p) + ' · ' + fmtPaid(firstBuy.paid) + ' · ' + fmtDate(new Date(firstBuy.t), true) });
+    const big = buys.slice().sort(function(a, b) { return b.paid - a.paid; })[0];
+    ms.push({ t: big.t, v: valAt(big.t), kind: 'buy', title: 'Teuerster Kauf: ' + big.g, sub: vhPlat(big.p) + ' · ' + fmtPaid(big.paid) + ' · ' + fmtDate(new Date(big.t), true) });
+    const months = {};
+    buys.forEach(function(b) { const m = b.at.slice(0, 7); months[m] = months[m] || { n: 0, s: 0, t: b.t }; months[m].n++; months[m].s += b.paid; months[m].t = Math.max(months[m].t, b.t); });
+    const rec = Object.keys(months).sort(function(a, b) { return months[b].n - months[a].n || months[b].s - months[a].s; })[0];
+    if (rec && months[rec].n > 1) ms.push({ t: months[rec].t, v: valAt(months[rec].t), kind: 'buy', title: 'Rekordmonat: ' + MONTHS_DE[parseInt(rec.slice(5), 10) - 1] + ' ' + rec.slice(0, 4), sub: nSp(months[rec].n) + ' gekauft · ' + fmtPaid(months[rec].s) });
+  }
+  if (top[0]) ms.push({ t: Date.now(), v: null, kind: 'top', title: 'Wertvollstes Spiel heute: ' + top[0].g, sub: vhPlat(top[0].p) + ' · ~' + fmtEuro(top[0].v) });
+  ms.sort(function(a, b) { return b.t - a.t; });
+  let no = 0;
+  ms.slice().reverse().forEach(function(m) { if (m.v) m.no = ++no; });
+  const plats = Object.keys(platVal).filter(function(p) { return platVal[p] > 0; }).sort(function(a, b) { return platVal[b] - platVal[a]; });
+  return { top: top, risers: risers, milestones: ms, platVal: platVal, plats: plats, count: games.length, platforms: plats.filter(function(p) { return p !== 'Konsole/Parts'; }).length };
+}
+function renderVhMore(ds) {
+  let h = '';
+  // Meilensteine (Zeitleiste)
+  h += '<div class="vh-sec"><h4><span>MEILENSTEINE</span></h4>';
+  h += ds.milestones.length ? '<ul class="vh-tl">' + ds.milestones.map(function(m) {
+    return '<li><span class="mk ' + (m.kind === 'buy' ? 'buy' : m.kind === 'top' ? 'top' : '') + '">' + (m.no || '★') + '</span><b>' + vhEsc(m.title) + '</b><small>' + vhEsc(m.sub) + '</small></li>';
+  }).join('') + '</ul>' : '<div class="vh-empty">Noch keine Meilensteine – sie entstehen mit dem Verlauf.</div>';
+  h += '</div>';
+  // Teurer geworden seit dem Kauf
+  h += '<div class="vh-sec"><h4><span>TEURER GEWORDEN SEIT DEM KAUF</span><span>bezahlt → heute</span></h4>';
+  if (ds.risers.length) {
+    const mx = Math.max.apply(null, ds.risers.map(function(r) { return r.v; }));
+    h += ds.risers.map(function(r) {
+      const pc = Math.round((r.v / r.paid - 1) * 100);
+      return '<div class="vh-bar"><span class="nm">' + vhEsc(r.g) + '<small>' + vhEsc(vhPlat(r.p)) + ' · ' + r.at.slice(0, 4) + '</small></span>' +
+        '<span class="vl">' + fmtPaid(r.paid) + ' → ' + fmtEuro(r.v) + ' <span class="vh-up">+' + pc + ' %</span></span>' +
+        '<span class="tr" style="display:flex"><i class="pd" style="width:' + (r.paid / mx * 100).toFixed(1) + '%"></i><i style="width:' + ((r.v - r.paid) / mx * 100).toFixed(1) + '%"></i></span></div>';
+    }).join('');
+  } else h += '<div class="vh-empty">Kein Spiel mit Kaufpreis ist laut Ø-Marktpreis deutlich teurer geworden.</div>';
+  h += '</div>';
+  // Wertvollste Spiele
+  if (ds.top.length) {
+    const mx = ds.top[0].v || 1;
+    h += '<div class="vh-sec"><h4><span>WERTVOLLSTE SPIELE</span></h4>' + ds.top.map(function(t) {
+      return '<div class="vh-bar"><span class="nm">' + vhEsc(t.g) + '<small>' + vhEsc(vhPlat(t.p)) + '</small></span><span class="vl">~' + fmtEuro(t.v) + '</span><span class="tr"><i style="width:' + (t.v / mx * 100).toFixed(1) + '%"></i></span></div>';
+    }).join('') + '</div>';
+  }
+  // Wert je Plattform
+  if (ds.plats.length) {
+    const mx = ds.platVal[ds.plats[0]] || 1, tot = ds.plats.reduce(function(s, p) { return s + ds.platVal[p]; }, 0) || 1;
+    h += '<div class="vh-sec"><h4><span>WERT JE PLATTFORM</span></h4>' + ds.plats.slice(0, 8).map(function(p) {
+      return '<div class="vh-bar"><span class="nm">' + vhEsc(vhPlat(p)) + '<small>' + Math.round(ds.platVal[p] / tot * 100) + ' %</small></span><span class="vl">' + fmtEuro(Math.round(ds.platVal[p])) + '</span><span class="tr"><i style="width:' + (ds.platVal[p] / mx * 100).toFixed(1) + '%"></i></span></div>';
+    }).join('') + '</div>';
+  }
+  return h;
 }
 function closeValueHistory() { document.getElementById('valueModal').classList.remove('open'); }
 
-function renderValueChart(pts) {
+function renderValueChart(pts, marks) {
   const W = 600, H = 220, L = 64, R = 12, T = 12, B = 28;
   const fmtAxis = function(v) { return v >= 10000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k €' : Math.round(v).toLocaleString('de-DE') + ' €'; };
   const t0 = pts[0].d.getTime(), t1 = pts[pts.length - 1].d.getTime();
@@ -7159,6 +7284,10 @@ function renderValueChart(pts) {
     '<path d="' + area + '" class="vh-area"/>' +
     '<path d="' + path + '" class="vh-line"/>' +
     '<circle cx="' + x(lastP.d.getTime()).toFixed(1) + '" cy="' + y(lastP.v).toFixed(1) + '" r="4" class="vh-dot"/>' +
+    (marks || []).filter(function(m) { return m.t >= t0 && m.t <= t1 && m.v; }).map(function(m) {
+      const mx = x(m.t).toFixed(1), my = Math.max(T + 9, y(m.v) - 14).toFixed(1);
+      return '<g class="vh-ms"><circle cx="' + mx + '" cy="' + my + '" r="8"/><text x="' + mx + '" y="' + my + '" text-anchor="middle" dominant-baseline="central">' + m.no + '</text></g>';
+    }).join('') +
     '<line class="vh-cross" y1="' + T + '" y2="' + (H - B) + '" x1="-10" x2="-10"/>' +
     '<circle class="vh-hdot" r="5" cx="-10" cy="-10"/>' +
     '</svg><div class="vh-tip" id="vhTip"></div>';
