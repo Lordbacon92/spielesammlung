@@ -11,6 +11,26 @@ const REF_MAX_AGE = 14 * 864e5;       // Referenzpreis bleibt 14 Tage gültig
 const AUC_MAX_AGE = 90 * 864e5;       // Auktionsergebnisse zählen 90 Tage
 const AUC_MIN = 3;                    // ab 3 Auktionen gilt der Auktions-Durchschnitt
 const DEAL_TTL = 3 * 864e5;           // nicht mehr gesehene Angebote nach 3 Tagen entfernen
+const PRICE_CALLS = 4;                // pro Lauf: so viele Abfragen für Preise der Haben-Liste (~1 Durchgang je Woche)
+const PRICE_MIN_N = 3;                // ab 3 passenden Sofortkauf-Angeboten gilt ein Preis
+
+// Kalenderwoche als Schlüssel, z. B. 2026-W50
+export function isoWeek(ts) {
+  const d = new Date(ts); d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const y = d.getUTCFullYear(), w = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return y + '-W' + String(w).padStart(2, '0');
+}
+// Alle Haben-Titel (ohne Konsolen & Teile), feste Reihenfolge
+export function habenList(userDoc) {
+  const h = (userDoc.data && userDoc.data.Haben) || {};
+  const out = [];
+  for (const p of Object.keys(h).sort()) {
+    if (p === 'Konsole/Parts') continue;
+    for (const g of [...new Set(h[p] || [])].sort()) out.push([p, g]);
+  }
+  return out;
+}
 
 // ── eBay ────────────────────────────────────────────────────────────────────
 export function makeEbay({ clientId, clientSecret, zip }) {
@@ -187,6 +207,38 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
     found.set(id, Object.assign({}, p, extra));
   }
 
+  // ── Preise der Haben-Liste (für Wertverlauf & Preis-Bewegungen in der App) ──
+  const week = isoWeek(now);
+  const haben = habenList(userDoc);
+  let priceCursor = state.priceWeek === week ? (state.priceCursor || 0) : 0;
+  const priceUpd = {};
+  let priceCalls = 0;
+  stats.prices = 0;
+  while (priceCalls < PRICE_CALLS && priceCursor < haben.length && store.writePrices) {
+    const [platform, game] = haben[priceCursor++];
+    try {
+      const items = await ebay.search({ q: buildQuery(game, platform), category: CAT_GAMES, limit: 200 });
+      priceCalls++;
+      const byCls = {};
+      for (const p of filterMatched(items, platform, game, null)) {
+        if (p.type !== 'bin' || !isFinite(p.total) || p.total <= 0) continue;
+        (byCls[p.cls] = byCls[p.cls] || []).push(p.total);
+      }
+      const row = {};
+      for (const [cls, arr] of Object.entries(byCls)) {
+        if (arr.length >= PRICE_MIN_N) row[cls] = [Math.round(quantile(arr, 0.33) * 100) / 100, arr.length];   // unteres Drittel ≈ realistischer Verkaufspreis
+      }
+      if (Object.keys(row).length) { priceUpd[platform + '::' + game] = row; stats.prices++; }
+    } catch (e) {
+      stats.errors++; log('  ! Preis ' + game + ': ' + e.message);
+      if (/Token/.test(e.message)) throw e;
+      priceCalls++;
+    }
+  }
+  if (Object.keys(priceUpd).length) await store.writePrices(week, priceUpd).catch(e => log('  ! Preise speichern: ' + e.message));
+  used += priceCalls;
+  stats.priceProgress = priceCursor + '/' + haben.length;
+
   const searchBudget = Math.floor(budget * 0.8);           // Rest für Beschreibungen
   // Favoriten: in jedem Lauf neue Angebote prüfen (max. 15)
   const favTasks = favs.slice(0, 15).map(k => { const i = k.indexOf('::'); return { kind: 'new', platform: k.slice(0, i), game: k.slice(i + 2), fav: true }; })
@@ -358,7 +410,7 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
     refFor(pg.slice(0, j), pg.slice(j + 2), cls);
   }
   for (const k of Object.keys(auc)) { auc[k] = auc[k].filter(x => now - x.at < AUC_MAX_AGE); if (!auc[k].length) delete auc[k]; }
-  await store.setState({ cursor, refs, binRefs, auc, badItems, learn, refVersion: 3, lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
+  await store.setState({ cursor, refs, binRefs, auc, badItems, learn, refVersion: 3, priceWeek: week, priceCursor, lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
 
   // ── Push ──
   const notify = fresh.filter(d => d.score <= opts.notifyBelow || (d.target && d.total <= d.target)).sort((a, b) => a.score - b.score);
@@ -402,6 +454,8 @@ function firestoreStore(db, uid) {
     async getState() { const s = await stateRef.get(); return s.exists ? s.data() : {}; },
     async setState(st) { await stateRef.set(st); },
     async setStatus(st) { await userRef.update({ dealStatus: st }); },
+    // Preise je Woche: users/{uid}/prices/{2026-W50} = { p: { 'SNES::Terranigma': { modul: [35, 12], cib: [200, 5] } }, at }
+    async writePrices(week, upd) { await userRef.collection('prices').doc(week).set({ p: upd, at: Date.now() }, { merge: true }); },
     async listDeals() { const q = await dealsCol.get(); return new Map(q.docs.map(d => [d.id, d.data()])); },
     async writeDeals(upserts, deletes) {
       const ops = [];

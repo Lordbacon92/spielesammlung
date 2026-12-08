@@ -1786,6 +1786,15 @@
   .vh-ms circle { fill: var(--surface); stroke: var(--value); stroke-width: 2; }
   .vh-ms text { font: 700 10px var(--font-mono); fill: var(--value); }
   .vh-empty { font-size: 13px; color: var(--text-dim); }
+  .vh-sub { font-size: 12px; font-weight: 600; color: var(--text-dim); margin: 8px 0 2px; }
+  .vh-mv { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .vh-mv .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vh-mv .nm small { display: block; color: var(--text-dim); font-size: 11px; }
+  .vh-mv .vl { font-size: 13px; font-weight: 600; white-space: nowrap; text-align: right; }
+  .vh-spark { width: 64px; height: 20px; }
+  .vh-spark polyline { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+  .vh-spark .up { stroke: #2E8B4A; } .vh-spark .down { stroke: #C62828; }
+  .vh-dn { color: #B42318; font-weight: 600; } [data-theme="dark"] .vh-dn { color: #FF6B5E; }
   .vh-cross { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
   .vh-hdot { fill: var(--value); stroke: var(--surface); stroke-width: 2; }
   .vh-tip { display: none; position: absolute; top: 0; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 11px; padding: 5px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; text-align: center; }
@@ -2330,6 +2339,7 @@
   </div>
   <div class="ctx-separator"></div>
   <button class="ctx-menu-item" id="ctxPaidBtn" onclick="event.stopPropagation();ctxOpenPaid()">Kaufpreis …</button>
+  <button class="ctx-menu-item" onclick="event.stopPropagation();ctxPlaytime()">Spieldauer (HowLongToBeat) ↗</button>
   <button class="ctx-menu-item ctx-note"   onclick="event.stopPropagation();ctxOpenNote()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg> Notiz bearbeiten</button>
 </div>
 <div id="ctxNotePopup" style="display:none" onclick="event.stopPropagation()">
@@ -2478,6 +2488,7 @@ async function apiGet() {
   }
   metaCache = currentUserData.meta;
   setTimeout(loadMarket, 0);
+  setTimeout(loadLivePrices, 0);
   if (!Array.isArray(currentUserData.loans)) currentUserData.loans = [];
   setTimeout(function() { if (typeof updateLoanCount === 'function') updateLoanCount(); }, 0);
   if (migratePlatColors()) {
@@ -3112,6 +3123,12 @@ function pickCz(cz) {
   saveZustandFields({ zustand: 'cib', cz: cz }, 'CIB · ' + CZ[cz].l);
   closeZustandPicker();
 }
+function ctxPlaytime() {
+  if (ctxIndex === null) return;
+  const name = getTabData()[currentPlatform][ctxIndex];
+  closeRarityMenu();
+  window.open('https://howlongtobeat.com/?q=' + encodeURIComponent(name), '_blank', 'noopener');
+}
 function ctxOpenZustand() {
   if (ctxIndex === null) return;
   const i = ctxIndex;
@@ -3634,6 +3651,26 @@ function loadMarket() {
     updateValueDisplay();
   }).catch(function() { MARKET_READY = true; });
 }
+// ── Live-Preise vom Deal-Scanner (v2.49): users/{uid}/prices/{Woche} = { p: { key: { modul:[€,n], cib:[€,n], sealed:[€,n] } } }
+let LIVE = { weeks: [], latest: {} };
+function loadLivePrices() {
+  if (!currentUserDocRef) return;
+  currentUserDocRef.collection('prices').orderBy(firebase.firestore.FieldPath.documentId(), 'desc').limit(26).get().then(function(q) {
+    const weeks = q.docs.map(function(d) { return { id: d.id, p: (d.data() || {}).p || {} }; });
+    const latest = {};
+    weeks.forEach(function(w) {                       // neueste Woche zuerst – ältere füllen nur Lücken
+      Object.keys(w.p).forEach(function(k) {
+        const row = w.p[k] || {};
+        const L = latest[k] = latest[k] || {};
+        ['modul', 'cib', 'sealed'].forEach(function(c) { if (!L[c] && row[c]) L[c] = row[c]; });
+      });
+    });
+    LIVE = { weeks: weeks, latest: latest };
+    updateValueDisplay();
+  }).catch(function(e) { console.warn('Live-Preise:', e); });
+}
+function liveRow(name, platform) { return LIVE.latest[platform + '::' + name] || null; }
+
 function marketRange(name, platform) {
   if (!MARKET) return null;
   const alias = MARKET_ALIAS[platform + '::' + name];
@@ -3643,19 +3680,24 @@ function marketRange(name, platform) {
   return (r && r.length === 2) ? r : null;
 }
 function marketPrice(name, platform) {
-  const r = marketRange(name, platform);
-  if (!r) return null;
-  const lose = r[0], cib = r[1];
+  const r = marketRange(name, platform), L = liveRow(name, platform);
+  // eBay-Preise der letzten Wochen haben Vorrang, sonst die Preisliste
+  let lose = L && L.modul ? L.modul[0] : (r ? r[0] : null);
+  let cib = L && L.cib ? L.cib[0] : (r ? r[1] : null);
+  const sealedLive = L && L.sealed ? L.sealed[0] : null;
+  if (lose === null && cib === null) return sealedLive;
+  if (lose === null) lose = cib * 0.4;
+  if (cib === null) cib = lose * 2.2;
   if (zustandEnabled(platform)) {
     const z = getZustand(name, platform) || 'modul';
-    if (z === 'sealed') return cib * 2;
+    if (z === 'sealed') return sealedLive || cib * 2;
     if (z === 'anleitung') return lose + (cib - lose) * 0.3;
     if (z === 'cib') { const cz = getCz(name, platform); return cib * (cz ? CZ_MULT[cz] : 1); }
     return lose;
   }
   const note = (getNote(name, platform) || '').toLowerCase();
   if (/disc only|nur disc|nur cd|lose|loose|ohne h(ü|ue)lle|ohne ovp/.test(note)) return lose;
-  if (/sealed|versiegelt/.test(note)) return cib * 2;
+  if (/sealed|versiegelt/.test(note)) return sealedLive || cib * 2;
   const czd = getCz(name, platform);
   return cib * (czd ? CZ_MULT[czd] : 1);
 }
@@ -5692,7 +5734,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.48</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.49</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6442,7 +6484,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.48',
+    appVersion: 'v2.49',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7222,6 +7264,56 @@ function vhDashData(hist) {
   const plats = Object.keys(platVal).filter(function(p) { return platVal[p] > 0; }).sort(function(a, b) { return platVal[b] - platVal[a]; });
   return { top: top, risers: risers, milestones: ms, platVal: platVal, plats: plats, count: games.length, platforms: plats.filter(function(p) { return p !== 'Konsole/Parts'; }).length };
 }
+// Welcher eBay-Preis passt zum eigenen Exemplar?
+function ownCls(name, platform) {
+  if (zustandEnabled(platform)) { const z = getZustand(name, platform) || 'modul'; return z === 'anleitung' ? 'modul' : z; }
+  const note = (getNote(name, platform) || '').toLowerCase();
+  if (/sealed|versiegelt/.test(note)) return 'sealed';
+  if (/disc only|nur disc|nur cd|lose|loose|ohne h(ü|ue)lle|ohne ovp/.test(note)) return 'modul';
+  return 'cib';
+}
+function priceMovers() {
+  const weeks = LIVE.weeks.slice().reverse();          // älteste zuerst
+  const haben = (data && data.Haben) || {};
+  const out = { up: [], down: [], tracked: 0, total: 0, since: weeks.length ? weeks[0].id : null, nWeeks: weeks.length };
+  Object.keys(haben).forEach(function(p) {
+    if (p === 'Konsole/Parts') return;
+    Array.from(new Set(haben[p] || [])).forEach(function(g) {
+      out.total++;
+      const k = p + '::' + g, cls = ownCls(g, p);
+      const series = weeks.map(function(w) { const r = (w.p[k] || {})[cls]; return r ? { w: w.id, v: r[0] } : null; }).filter(Boolean);
+      if (series.length) out.tracked++;
+      if (series.length < 2) return;
+      const a = series[0].v, b = series[series.length - 1].v, d = b - a, pc = a ? d / a * 100 : 0;
+      if (Math.abs(pc) < 10 || Math.abs(d) < 3) return;
+      (d > 0 ? out.up : out.down).push({ p: p, g: g, cls: cls, a: a, b: b, d: d, pc: pc, s: series.map(function(x) { return x.v; }), from: series[0].w });
+    });
+  });
+  out.up.sort(function(x, y) { return y.pc - x.pc; }); out.down.sort(function(x, y) { return x.pc - y.pc; });
+  return out;
+}
+function sparkSvg(vals, up) {
+  const W = 64, H = 20, mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), rg = (mx - mn) || 1;
+  const pts = vals.map(function(v, i) { return (i / (vals.length - 1) * (W - 4) + 2).toFixed(1) + ',' + (H - 2 - (v - mn) / rg * (H - 4)).toFixed(1); }).join(' ');
+  return '<svg class="vh-spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + pts + '" class="' + (up ? 'up' : 'down') + '"/></svg>';
+}
+function renderMovers() {
+  const m = priceMovers();
+  const clsTxt = { modul: 'lose', cib: 'komplett', sealed: 'sealed' };
+  let h = '<div class="vh-sec"><h4><span>PREIS-BEWEGUNGEN (EBAY)</span><span>' + m.tracked + ' / ' + m.total + ' Spiele</span></h4>';
+  if (m.nWeeks < 2) {
+    h += '<div class="vh-empty">' + (m.nWeeks ? 'Der Scanner sammelt seit ' + m.since.replace('-W', ' · KW ') + ' wöchentlich eBay-Preise für deine Spiele. Bewegungen erscheinen ab der zweiten Woche.' : 'Der Deal-Scanner sammelt ab jetzt wöchentlich eBay-Preise für deine Spiele. Bewegungen erscheinen ab der zweiten Woche.') + '</div></div>';
+    return h;
+  }
+  const row = function(x) {
+    return '<div class="vh-mv"><span class="nm">' + vhEsc(x.g) + '<small>' + vhEsc(vhPlat(x.p)) + ' · ' + clsTxt[x.cls] + '</small></span>' + sparkSvg(x.s, x.d > 0) +
+      '<span class="vl">' + fmtEuro(Math.round(x.a)) + ' → ' + fmtEuro(Math.round(x.b)) + ' <span class="' + (x.d > 0 ? 'vh-up' : 'vh-dn') + '">' + (x.d > 0 ? '▲ +' : '▼ −') + Math.abs(Math.round(x.pc)) + ' %</span></span></div>';
+  };
+  if (!m.up.length && !m.down.length) h += '<div class="vh-empty">Seit ' + m.since.replace('-W', ' · KW ') + ' keine größeren Preisänderungen (über 10 %).</div>';
+  if (m.up.length) h += '<div class="vh-sub">Teurer geworden</div>' + m.up.slice(0, 6).map(row).join('');
+  if (m.down.length) h += '<div class="vh-sub">Günstiger geworden</div>' + m.down.slice(0, 6).map(row).join('');
+  return h + '</div>';
+}
 function renderVhMore(ds) {
   let h = '';
   // Meilensteine (Zeitleiste)
@@ -7230,6 +7322,7 @@ function renderVhMore(ds) {
     return '<li><span class="mk ' + (m.kind === 'buy' ? 'buy' : m.kind === 'top' ? 'top' : '') + '">' + (m.no || '★') + '</span><b>' + vhEsc(m.title) + '</b><small>' + vhEsc(m.sub) + '</small></li>';
   }).join('') + '</ul>' : '<div class="vh-empty">Noch keine Meilensteine – sie entstehen mit dem Verlauf.</div>';
   h += '</div>';
+  h += renderMovers();
   // Teurer geworden seit dem Kauf
   h += '<div class="vh-sec"><h4><span>TEURER GEWORDEN SEIT DEM KAUF</span><span>bezahlt → heute</span></h4>';
   if (ds.risers.length) {

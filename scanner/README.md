@@ -27,3 +27,9 @@ Läuft alle 30 Minuten als GitHub Action (`.github/workflows/deal-scanner.yml`),
 - Rausgefiltert: Repros, leere Hüllen, nur Anleitung, defekt, Lösungsbücher, NTSC/Japan (abschaltbar), Fortsetzungen („Breath of Fire 2“ bei „Breath of Fire“), falsche Plattform, schlecht bewertete Verkäufer.
 - **Konvolute**: Pro Plattform wird „Konvolut …“ durchsucht; enthält der Angebotstitel Spiele deiner Liste und kostet weniger als deren Einzelwert, ist es ein Deal.
 - **Push**: Thema in der App eintragen, ntfy-App installieren, Thema abonnieren.
+
+## Preise der Haben-Liste (seit v2.49)
+
+- Pro Lauf gehen 4 Abfragen an die Haben-Liste (ohne Konsolen & Teile), reihum. Ein Durchgang dauert so 3–4 Tage und startet jede Kalenderwoche neu.
+- Gespeichert wird je Spiel und Zustand (lose / komplett / sealed) das untere Drittel der passenden Sofortkauf-Gesamtpreise, ab 3 Angeboten: `users/{uid}/prices/{2026-W50}`.
+- Die App nutzt den jeweils neuesten Wert für den Sammlungswert und zeigt im Wertverlauf, welche Spiele teurer oder günstiger geworden sind.
