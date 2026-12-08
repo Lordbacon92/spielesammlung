@@ -62,6 +62,7 @@ self.addEventListener('fetch', function(event) {
 
   if (url.origin === self.location.origin) {
     if (url.pathname.endsWith('.mp4')) return;
+    if (url.pathname.endsWith('rarity-prices.json') && url.search) return; // frische Preise direkt vom Netz
     if (req.mode === 'navigate') { event.respondWith(networkFirst(req)); return; }
     event.respondWith(staleWhileRevalidate(req, SHELL_CACHE));
     return;
