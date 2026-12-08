@@ -1084,6 +1084,33 @@
   .zustand-badge.z-sealed { background: #8B5CF6; opacity: 1; }
   .zustand-badge:active   { filter: brightness(0.85); }
 
+  /* ── LIEFERUMFANG-PICKER & KAUFPREIS (v2.39) ── */
+  button.zustand-badge { border: none; font-family: var(--font-mono); min-height: 22px; padding: 3px 8px; opacity: 1; }
+  .zp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .zp-opt, .zp-cond { min-height: 48px; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--surface2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; text-align: center; }
+  .zp-opt.on { border-color: var(--text); background: var(--text); color: var(--surface); }
+  .zp-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-dim); margin-top: 6px; }
+  .zp-conds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .zp-cond .zp-sw { width: 14px; height: 14px; flex-shrink: 0; }
+  .zp-cond.on { border-color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
+  .zp-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .zp-actions .modal-btn { flex: 1; }
+  .paid-badge { flex-shrink: 0; font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; }
+  .pf-row { display: flex; flex-direction: column; gap: 4px; }
+  .pf-row label { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+  .pf-row input { height: 46px; border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--surface2); color: var(--text); font: inherit; font-size: 16px; padding: 0 12px; }
+  .pf-info { font-size: 13px; color: var(--text-dim); min-height: 18px; }
+  .sp-big { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .sp-big div { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+  .sp-big small { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-dim); }
+  .sp-big b { font-size: 18px; }
+  .sp-list { overflow-y: auto; display: flex; flex-direction: column; }
+  .sp-list h4 { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-dim); margin: 12px 0 4px; font-weight: 500; }
+  .sp-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .sp-row span:last-child { font-weight: 600; white-space: nowrap; }
+  .sp-pos { color: #2E8B4A; } .sp-neg { color: #C62828; }
+  [data-theme="dark"] .sp-pos { color: #3DDC84; } [data-theme="dark"] .sp-neg { color: #FF6B5E; }
+
   /* ── CONTEXT MENU ── */
   #rarityContextMenu {
     display: none;
@@ -2195,6 +2222,7 @@
 <footer>
   <div>GAME COUNT: <span id="totalCount">0</span> SPIELE</div>
   <div style="margin-top:8px;cursor:pointer" onclick="openValueHistory()" title="Wertverlauf anzeigen">GESCHÄTZTER WERT: <span id="collectionValue" style="color:var(--value);font-weight:600">–</span> <span class="vh-link"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/></svg> Verlauf</span></div>
+  <div style="margin-top:8px;cursor:pointer" onclick="openSpend()" title="Ausgaben anzeigen">AUSGEGEBEN: <span id="spentTotal" style="font-weight:600">–</span> <span class="vh-link">Details</span></div>
 </footer>
 
 <div id="settingsModal" onclick="if(event.target===this)closeSettings()">
@@ -2215,6 +2243,10 @@
     <div class="settings-row">
       <span class="settings-label">Sounds</span>
       <label class="switch"><input type="checkbox" id="setSounds" onchange="setPref('sounds', this.checked)"><span></span></label>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Speicher</span>
+      <span id="setStorage" style="font-size:13px;color:var(--text-dim)">–</span>
     </div>
     <button class="modal-btn cancel settings-close" onclick="closeSettings()">Schließen</button>
   </div>
@@ -2238,11 +2270,7 @@
   <button class="ctx-menu-item ctx-reset"  onclick="ctxSetRarity(null)">    <span class="ctx-dot"></span> Zur&#252;cksetzen</button>
   <div class="ctx-separator" id="ctxZustandSep"></div>
   <div id="ctxZustandSection">
-    <div class="ctx-menu-title">Zustand</div>
-    <button class="ctx-menu-item ctx-z-modul"   onclick="ctxSetZustand('modul')"> <span class="ctx-dot"></span> Modul</button>
-    <button class="ctx-menu-item ctx-z-cib"    onclick="ctxSetZustand('cib')">   <span class="ctx-dot"></span> CIB</button>
-    <button class="ctx-menu-item ctx-z-sealed" onclick="ctxSetZustand('sealed')"><span class="ctx-dot"></span> Sealed</button>
-    <button class="ctx-menu-item ctx-reset"    onclick="ctxSetZustand(null)">    <span class="ctx-dot"></span> Zur&#252;cksetzen</button>
+    <button class="ctx-menu-item" onclick="event.stopPropagation();ctxOpenZustand()">Lieferumfang &amp; Zustand …</button>
     <div class="ctx-separator"></div>
   </div>
   <div class="ctx-menu-title">Anzahl</div>
@@ -2261,6 +2289,7 @@
     <button class="ctx-chip" data-ed="Collector's" onclick="ctxEdition(&quot;Collector's&quot;)">Collector's</button>
   </div>
   <div class="ctx-separator"></div>
+  <button class="ctx-menu-item" id="ctxPaidBtn" onclick="event.stopPropagation();ctxOpenPaid()">Kaufpreis …</button>
   <button class="ctx-menu-item ctx-note"   onclick="event.stopPropagation();ctxOpenNote()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg> Notiz bearbeiten</button>
 </div>
 <div id="ctxNotePopup" style="display:none" onclick="event.stopPropagation()">
@@ -2421,6 +2450,7 @@ async function apiGet() {
 }
 
 async function persistUserDoc() {
+  checkDocSize();
   const write = currentUserDocRef.update({
     data: currentUserData.data,
     meta: currentUserData.meta,
@@ -2943,23 +2973,44 @@ function saveNote(index) {
 
 // ── Zustand (Modul / CIB / Sealed) ──────────────────────────────────────────
 // Nur für diese Plattformen relevant
-const ZUSTAND_PLATFORMS = ['Atari', 'NES', 'SNES', 'Megadrive', 'GB', 'GBC', 'GBA'];
+const ZUSTAND_PLATFORMS = ['Atari', 'NES', 'Mastersystem', 'SNES', 'Megadrive', 'N64', 'GB', 'GBC', 'GBA', 'NDS', '3DS'];
 function zustandEnabled(platform) { return ZUSTAND_PLATFORMS.indexOf(platform) !== -1; }
 
-const ZUSTAND_LABELS = { modul: 'Modul', cib: 'CIB', sealed: 'Sealed' };
-const ZUSTAND_ORDER = ['modul', 'cib', 'sealed'];
+const ZUSTAND_LABELS = { modul: 'Modul', anleitung: 'Modul + Anleitung', cib: 'CIB', sealed: 'Sealed' };
+const ZUSTAND_ORDER = ['modul', 'anleitung', 'cib', 'sealed'];
+// CIB-Zustand (v2.39): 1 = miserabel (rot) … 4 = sehr gut (grün)
+const CZ = { 1: { l: 'Miserabel', c: '#C62828' }, 2: { l: 'Mäßig', c: '#E8730C' }, 3: { l: 'Gut', c: '#D4A600' }, 4: { l: 'Sehr gut', c: '#2E8B4A' } };
+const CZ_MULT = { 1: 0.6, 2: 0.8, 3: 1.0, 4: 1.2 };
+function getCz(name, platform) {
+  const m = metaCache[metaKey(name, platform)];
+  const v = m ? parseInt(m.cz, 10) : 0;
+  return CZ[v] ? v : 0;
+}
+function zustandBadgeColors(z, cz) {
+  if (z === 'cib') return cz ? { bg: CZ[cz].c, fg: cz === 3 ? '#1A1714' : '#fff' } : { bg: '#2E6FD9', fg: '#fff' };
+  if (z === 'sealed') return { bg: '#8B5CF6', fg: '#fff' };
+  if (z === 'anleitung') return { bg: '#5B6B8C', fg: '#fff' };
+  return { bg: '#6B7280', fg: '#fff' };
+}
+function zustandBadgeTitle(z, cz) {
+  return (ZUSTAND_LABELS[z || 'modul'] || 'Modul') + (z === 'cib' && cz ? ' · ' + CZ[cz].l : '') + ' (antippen zum Ändern)';
+}
 
 function zustandBadgeText(z) {
   if (z === 'cib') return 'CIB';
   if (z === 'sealed') return 'SEALED';
+  if (z === 'anleitung') return 'M+A';
   return 'MODUL';
 }
 
 function applyZustandBadge(index, zustand) {
   const badge = document.getElementById('zustand-' + index);
   if (!badge) return;
-  badge.classList.remove('z-modul', 'z-cib', 'z-sealed');
-  badge.classList.add('z-' + (zustand || 'modul'));
+  const name = (getTabData()[currentPlatform] || [])[index];
+  const cz = name ? getCz(name, currentPlatform) : 0;
+  const col = zustandBadgeColors(zustand, cz);
+  badge.style.background = col.bg; badge.style.color = col.fg;
+  badge.title = zustandBadgeTitle(zustand, cz);
   badge.textContent = zustandBadgeText(zustand);
 }
 
@@ -2972,6 +3023,185 @@ function setZustand(index, zustand) {
   showToast(label ? ('"' + name + '" -> ' + label) : ('"' + name + '" Zustand entfernt'));
   syncMeta(currentPlatform, name, curRarity, curNote, zustand);
   updateValueDisplay();
+}
+
+// ── Lieferumfang-Picker (v2.39) ─────────────────────────────────────────────
+let zpIndex = null;
+function openZustandPicker(index, e) {
+  if (e) { e.stopPropagation(); e.preventDefault(); }
+  const name = (getTabData()[currentPlatform] || [])[index];
+  if (!name) return;
+  zpIndex = index;
+  document.getElementById('zpGame').textContent = name;
+  syncZustandPicker();
+  document.getElementById('zustandModal').classList.add('open');
+}
+function syncZustandPicker() {
+  const name = (getTabData()[currentPlatform] || [])[zpIndex];
+  if (!name) return;
+  const z = getZustand(name, currentPlatform) || 'modul', cz = getCz(name, currentPlatform);
+  document.querySelectorAll('#zustandModal .zp-opt').forEach(function(b) { b.classList.toggle('on', b.dataset.z === z); });
+  document.querySelectorAll('#zustandModal .zp-cond').forEach(function(b) { b.classList.toggle('on', parseInt(b.dataset.cz, 10) === cz); });
+  document.getElementById('zpCondWrap').style.display = z === 'cib' ? 'block' : 'none';
+}
+function closeZustandPicker() { document.getElementById('zustandModal').classList.remove('open'); zpIndex = null; }
+async function saveZustandFields(fields, label) {
+  const idx = zpIndex, name = (getTabData()[currentPlatform] || [])[idx];
+  if (!name) return;
+  try {
+    const p = setMetaFields(currentPlatform, name, fields);
+    applyZustandBadge(idx, fields.zustand !== undefined ? fields.zustand : getZustand(name, currentPlatform));
+    updateValueDisplay();
+    syncZustandPicker();
+    await p;
+    if (label) showToast('"' + name + '" → ' + label);
+  } catch(e) { showToast('Fehler beim Speichern', true); }
+}
+function pickZustand(z) {
+  const name = (getTabData()[currentPlatform] || [])[zpIndex];
+  if (!name) return;
+  if (z === 'cib') {
+    saveZustandFields({ zustand: 'cib' }, null);
+    return; // offen lassen – Zustand wählen
+  }
+  saveZustandFields({ zustand: z, cz: null }, ZUSTAND_LABELS[z]);
+  closeZustandPicker();
+}
+function pickCz(cz) {
+  saveZustandFields({ zustand: 'cib', cz: cz }, 'CIB · ' + CZ[cz].l);
+  closeZustandPicker();
+}
+function ctxOpenZustand() {
+  if (ctxIndex === null) return;
+  const i = ctxIndex;
+  closeRarityMenu();
+  openZustandPicker(i);
+}
+
+// ── Kaufpreis & Ausgaben (v2.39) ────────────────────────────────────────────
+function nSp(n) { return n + (n === 1 ? ' Spiel' : ' Spiele'); }
+function todayIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function fmtPaid(v) { return (Math.round(v * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'; }
+function paidOf(platform, name) {
+  const m = metaOf(platform, name), v = parseFloat(m.paid);
+  return v > 0 ? { paid: v, at: m.paidAt || '' } : null;
+}
+let pfKey = null;
+function openPaid(platform, name) {
+  pfKey = { platform: platform, name: name };
+  const pd = paidOf(platform, name);
+  document.getElementById('pfGame').textContent = name;
+  document.getElementById('pfPrice').value = pd ? pd.paid : '';
+  document.getElementById('pfDate').value = (pd && pd.at) || todayIso();
+  document.getElementById('pfRemove').style.display = pd ? '' : 'none';
+  paidPreview();
+  document.getElementById('paidModal').classList.add('open');
+  setTimeout(function() { const i = document.getElementById('pfPrice'); if (i) i.focus(); }, 50);
+}
+function ctxOpenPaid() {
+  if (ctxIndex === null) return;
+  const name = getTabData()[currentPlatform][ctxIndex];
+  closeRarityMenu();
+  openPaid(currentPlatform, name);
+}
+function closePaid() { document.getElementById('paidModal').classList.remove('open'); pfKey = null; }
+function paidPreview() {
+  const info = document.getElementById('pfInfo');
+  if (!pfKey || !info) return;
+  const est = estimateGamePrice(pfKey.name, pfKey.platform) * qtyOf(pfKey.platform, pfKey.name);
+  const v = parseFloat(String(document.getElementById('pfPrice').value).replace(',', '.'));
+  if (!(v > 0)) { info.textContent = 'Geschätzter Wert: ~' + fmtEuro(est); return; }
+  const d = est - v;
+  info.innerHTML = 'Geschätzter Wert: ~' + fmtEuro(est) + ' · <span class="' + (d >= 0 ? 'sp-pos' : 'sp-neg') + '">' + (d >= 0 ? '+' : '−') + fmtPaid(Math.abs(d)) + '</span>';
+}
+async function savePaid() {
+  if (!pfKey) return;
+  const v = parseFloat(String(document.getElementById('pfPrice').value).replace(',', '.'));
+  if (!(v > 0)) { showToast('Bitte einen Preis eingeben', true); return; }
+  const at = document.getElementById('pfDate').value || todayIso();
+  const k = pfKey; closePaid();
+  try {
+    await setMetaFields(k.platform, k.name, { paid: Math.round(v * 100) / 100, paidAt: at });
+    showToast('"' + k.name + '" · ' + fmtPaid(v) + ' gespeichert');
+    if (k.platform === currentPlatform) renderGames();
+    updateValueDisplay();
+  } catch(e) { showToast('Fehler beim Speichern', true); }
+}
+async function removePaid() {
+  if (!pfKey) return;
+  const k = pfKey; closePaid();
+  try {
+    await setMetaFields(k.platform, k.name, { paid: null, paidAt: null });
+    showToast('Kaufpreis entfernt');
+    if (k.platform === currentPlatform) renderGames();
+    updateValueDisplay();
+  } catch(e) { showToast('Fehler beim Speichern', true); }
+}
+function spendStats() {
+  const haben = (data && data.Haben) || {};
+  const out = { total: 0, worth: 0, count: 0, items: [] };
+  Object.keys(haben).forEach(function(p) {
+    Array.from(new Set(haben[p] || [])).forEach(function(g) {
+      const pd = paidOf(p, g);
+      if (!pd) return;
+      const est = estimateGamePrice(g, p) * qtyOf(p, g);
+      out.total += pd.paid; out.worth += est; out.count++;
+      out.items.push({ p: p, g: g, paid: pd.paid, at: pd.at, est: est });
+    });
+  });
+  return out;
+}
+const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+function openSpend() {
+  if (!currentUserData) return;
+  const st = spendStats();
+  const esc = function(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  const diff = st.worth - st.total;
+  document.getElementById('spTotal').textContent = fmtPaid(st.total);
+  document.getElementById('spWorth').textContent = '~' + fmtEuro(st.worth);
+  const de = document.getElementById('spDiff');
+  de.textContent = (diff >= 0 ? '+' : '−') + fmtPaid(Math.abs(diff));
+  de.className = diff >= 0 ? 'sp-pos' : 'sp-neg';
+  document.getElementById('spSub').textContent = st.count
+    ? nSp(st.count) + ' mit Kaufpreis. „Heute wert“ ist die Schätzung der App für genau diese Spiele.'
+    : 'Noch keine Kaufpreise. Lange auf ein Spiel drücken → „Kaufpreis …“. Bei Deals wird der Preis mit „Gekauft“ automatisch eingetragen.';
+  let h = '';
+  if (st.count) {
+    const years = {}, months = {};
+    st.items.forEach(function(it) {
+      const y = (it.at || '').slice(0, 4) || 'ohne Datum', m = (it.at || '').slice(0, 7);
+      years[y] = years[y] || { s: 0, n: 0 }; years[y].s += it.paid; years[y].n++;
+      if (m) { months[m] = months[m] || { s: 0, n: 0 }; months[m].s += it.paid; months[m].n++; }
+    });
+    h += '<h4>PRO JAHR</h4>' + Object.keys(years).sort().reverse().map(function(y) {
+      return '<div class="sp-row"><span>' + y + ' · ' + nSp(years[y].n) + '</span><span>' + fmtPaid(years[y].s) + '</span></div>'; }).join('');
+    const mk = Object.keys(months).sort().reverse().slice(0, 12);
+    if (mk.length) h += '<h4>LETZTE MONATE</h4>' + mk.map(function(m) {
+      return '<div class="sp-row"><span>' + MONTHS_DE[parseInt(m.slice(5), 10) - 1] + ' ' + m.slice(0, 4) + ' · ' + nSp(months[m].n) + '</span><span>' + fmtPaid(months[m].s) + '</span></div>'; }).join('');
+    const best = st.items.slice().sort(function(a, b) { return (b.est - b.paid) - (a.est - a.paid); }).slice(0, 5).filter(function(it) { return it.est > it.paid; });
+    if (best.length) h += '<h4>BESTE SCHNÄPPCHEN</h4>' + best.map(function(it) {
+      return '<div class="sp-row"><span>' + esc(it.g) + ' <small style="color:var(--text-dim)">' + esc((platforms[it.p] && platforms[it.p].label) || it.p) + ' · ' + fmtPaid(it.paid) + '</small></span><span class="sp-pos">+' + fmtPaid(it.est - it.paid) + '</span></div>'; }).join('');
+    const recent = st.items.filter(function(it) { return it.at; }).sort(function(a, b) { return a.at < b.at ? 1 : -1; }).slice(0, 10);
+    if (recent.length) h += '<h4>ZULETZT GEKAUFT</h4>' + recent.map(function(it) {
+      return '<div class="sp-row"><span>' + esc(it.g) + ' <small style="color:var(--text-dim)">' + it.at.split('-').reverse().join('.') + '</small></span><span>' + fmtPaid(it.paid) + '</span></div>'; }).join('');
+  }
+  document.getElementById('spList').innerHTML = h;
+  document.getElementById('spendModal').classList.add('open');
+}
+function closeSpend() { document.getElementById('spendModal').classList.remove('open'); }
+
+// ── Speicher-Grenze (v2.39): Firestore erlaubt max. 1 MB pro Datensatz ─────
+const DOC_LIMIT = 1048576;
+let docSizeWarned = false;
+function docBytes() {
+  try { return currentUserData ? new Blob([JSON.stringify(currentUserData)]).size : 0; } catch(e) { return 0; }
+}
+function checkDocSize() {
+  const b = docBytes();
+  if (!docSizeWarned && b > DOC_LIMIT * 0.8) {
+    docSizeWarned = true;
+    showToast('Speicher fast voll: ' + Math.round(b / DOC_LIMIT * 100) + ' % – bitte Bescheid geben', true);
+  }
 }
 
 function cycleZustand(index, e) {
@@ -3011,7 +3241,8 @@ function gameItemHtml(name, index, cfg) {
 
   const zustandVal = getZustand(name, currentPlatform);
   const zustandBadgeHtml = zustandEnabled(currentPlatform)
-    ? '<span class="zustand-badge z-' + (zustandVal || 'modul') + '" id="zustand-' + index + '" title="Zustand (antippen zum Wechseln)" onclick="cycleZustand(' + index + ', event)">' + zustandBadgeText(zustandVal) + '</span>'
+    ? (function() { const cz = getCz(name, currentPlatform), col = zustandBadgeColors(zustandVal, cz);
+        return '<button type="button" class="zustand-badge" id="zustand-' + index + '" style="background:' + col.bg + ';color:' + col.fg + '" title="' + zustandBadgeTitle(zustandVal, cz) + '" onclick="openZustandPicker(' + index + ', event)">' + zustandBadgeText(zustandVal) + '</button>'; })()
     : '';
 
   const itemHtml =
@@ -3330,7 +3561,7 @@ const rareKeywords = [
 
 // Zustand-Multiplikatoren: Modul = Basis, CIB & Sealed mit Aufschlag.
 // Gilt nur für Retro-Plattformen mit Zustandsverfolgung (ZUSTAND_PLATFORMS).
-const zustandPriceMult = { modul: 1.0, cib: 2.2, sealed: 5.0 };
+const zustandPriceMult = { modul: 1.0, anleitung: 1.3, cib: 2.2, sealed: 5.0 };
 
 function estimateGamePrice(name, platform) {
   const base = platformAvgPrice[platform] || 10;
@@ -3345,6 +3576,7 @@ function estimateGamePrice(name, platform) {
   if (zustandEnabled(platform)) {
     const z = getZustand(name, platform) || 'modul';
     mult *= (zustandPriceMult[z] || 1.0);
+    if (z === 'cib') { const cz = getCz(name, platform); if (cz) mult *= CZ_MULT[cz]; }
   }
   return Math.round(base * mult);
 }
@@ -3364,6 +3596,7 @@ function updateValueDisplay() {
   const total = estimateTotalValue();
   const el = document.getElementById('collectionValue');
   if (el) el.textContent = '~' + total.toLocaleString('de-DE') + ' €';
+  try { const sp = document.getElementById('spentTotal'); if (sp) { const st = spendStats(); sp.textContent = st.count ? fmtPaid(st.total) + ' (' + nSp(st.count) + ')' : 'noch nichts eingetragen'; } } catch(e) {}
   updateStatsBar();
 }
 
@@ -3439,6 +3672,8 @@ function syncSettingsUI() {
   const po = document.getElementById('setPalOrange'), pp = document.getElementById('setPalPurple');
   if (po) po.classList.toggle('on', !purple);
   if (pp) pp.classList.toggle('on', purple);
+  const stg = document.getElementById('setStorage');
+  if (stg) { const b = docBytes(); stg.textContent = b ? Math.round(b / 1024) + ' KB von 1.024 KB (' + Math.round(b / DOC_LIMIT * 100) + ' %)' : '–'; stg.style.color = b > DOC_LIMIT * 0.8 ? 'var(--accent)' : 'var(--text-dim)'; }
   const a = document.getElementById('setAnims'), so = document.getElementById('setSounds');
   if (a) a.checked = prefOn('anims');
   if (so) so.checked = prefOn('sounds');
@@ -3740,7 +3975,7 @@ function openRarityMenu(e, index) {
   if (zSection) zSection.style.display = showZustand ? 'block' : 'none';
   menu.style.display = 'block';
   // Position near cursor, keep within viewport
-  const mw = 170, mh = showZustand ? 320 : 160;
+  const mw = 170, mh = showZustand ? 360 : 300;
   let x = e.clientX, y = e.clientY;
   if (x + mw > window.innerWidth)  x = window.innerWidth - mw - 8;
   if (y + mh > window.innerHeight) y = window.innerHeight - mh - 8;
@@ -5291,6 +5526,58 @@ function renderLoans() {
     </div>
   </div>
 </div>
+<div id="zustandModal" class="sheet-modal" onclick="if(event.target===this)closeZustandPicker()">
+  <div class="sheet-box" role="dialog" aria-label="Lieferumfang und Zustand">
+    <h3>Was hast du davon?</h3>
+    <p class="sheet-sub" id="zpGame"></p>
+    <div class="zp-opts">
+      <button type="button" class="zp-opt" data-z="modul" onclick="pickZustand('modul')">Nur Modul</button>
+      <button type="button" class="zp-opt" data-z="anleitung" onclick="pickZustand('anleitung')">Modul + Anleitung</button>
+      <button type="button" class="zp-opt" data-z="cib" onclick="pickZustand('cib')">CIB</button>
+      <button type="button" class="zp-opt" data-z="sealed" onclick="pickZustand('sealed')">Sealed</button>
+    </div>
+    <div id="zpCondWrap" style="display:none">
+      <div class="zp-label">ZUSTAND (CIB)</div>
+      <div class="zp-conds">
+        <button type="button" class="zp-cond" data-cz="4" onclick="pickCz(4)"><span class="zp-sw" style="background:#2E8B4A"></span>Sehr gut</button>
+        <button type="button" class="zp-cond" data-cz="3" onclick="pickCz(3)"><span class="zp-sw" style="background:#D4A600"></span>Gut</button>
+        <button type="button" class="zp-cond" data-cz="2" onclick="pickCz(2)"><span class="zp-sw" style="background:#E8730C"></span>Mäßig</button>
+        <button type="button" class="zp-cond" data-cz="1" onclick="pickCz(1)"><span class="zp-sw" style="background:#C62828"></span>Miserabel</button>
+      </div>
+    </div>
+    <div class="zp-actions"><button type="button" class="modal-btn cancel" onclick="closeZustandPicker()">Schließen</button></div>
+  </div>
+</div>
+
+<div id="paidModal" class="sheet-modal" onclick="if(event.target===this)closePaid()">
+  <div class="sheet-box" role="dialog" aria-label="Kaufpreis">
+    <h3>Kaufpreis</h3>
+    <p class="sheet-sub" id="pfGame"></p>
+    <div class="pf-row"><label for="pfPrice">Bezahlt inkl. Versand (€)</label><input id="pfPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 24,90" oninput="paidPreview()" onkeydown="if(event.key==='Enter')savePaid()"></div>
+    <div class="pf-row"><label for="pfDate">Gekauft am</label><input id="pfDate" type="date"></div>
+    <div class="pf-info" id="pfInfo"></div>
+    <div class="zp-actions">
+      <button type="button" class="modal-btn cancel" onclick="closePaid()">Abbrechen</button>
+      <button type="button" class="modal-btn cancel" id="pfRemove" onclick="removePaid()">Entfernen</button>
+      <button type="button" class="modal-btn confirm" onclick="savePaid()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<div id="spendModal" class="sheet-modal" onclick="if(event.target===this)closeSpend()">
+  <div class="sheet-box" role="dialog" aria-label="Ausgaben">
+    <h3>Ausgaben</h3>
+    <div class="sp-big">
+      <div><small>AUSGEGEBEN</small><b id="spTotal">–</b></div>
+      <div><small>HEUTE WERT</small><b id="spWorth">–</b></div>
+      <div><small>DIFFERENZ</small><b id="spDiff">–</b></div>
+    </div>
+    <p class="sheet-sub" id="spSub"></p>
+    <div class="sp-list" id="spList"></div>
+    <div class="zp-actions"><button type="button" class="modal-btn cancel" onclick="closeSpend()">Schließen</button></div>
+  </div>
+</div>
+
 <div id="valueModal" class="sheet-modal" onclick="if(event.target===this)closeValueHistory()">
   <div class="sheet-box">
     <h3>Wertverlauf</h3>
@@ -5302,7 +5589,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.38</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.39</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6052,7 +6339,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.38',
+    appVersion: 'v2.39',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -6164,7 +6451,7 @@ function piecesOf(platform, games) {
   return (games || []).reduce(function(s, g) { return s + qtyOf(platform, g); }, 0);
 }
 function metaIsEmpty(m) {
-  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition && !m.link;
+  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition && !m.link && !m.cz && !(parseFloat(m.paid) > 0);
 }
 function cleanMeta(m) {
   const out = {};
@@ -6189,6 +6476,8 @@ function gameMetaBadges(name, platform) {
   let h = '';
   if (q > 1) h += '<span class="qty-badge" title="Anzahl">' + q + '×</span>';
   if (ed) h += '<span class="ed-badge" title="Edition">' + ed.replace(/</g, '&lt;') + '</span>';
+  const pd = paidOf(platform, name);
+  if (pd && currentTab === 'haben') h += '<span class="paid-badge" title="Bezahlt (inkl. Versand)">' + fmtPaid(pd.paid) + '</span>';
   return h;
 }
 
@@ -6247,7 +6536,7 @@ function ctxEdition(ed) {
 // ══════════════════════════════════════════════════════
 function mergeMeta(dst, src, sumQty) {
   const out = Object.assign({}, dst);
-  ['rarity', 'zustand'].forEach(function(f) { if (!out[f] && src[f]) out[f] = src[f]; });
+  ['rarity', 'zustand', 'cz', 'paid', 'paidAt'].forEach(function(f) { if (!out[f] && src[f]) out[f] = src[f]; });
   const notes = [];
   if (dst.note) notes.push(dst.note);
   if (src.note && notes.indexOf(src.note) === -1) notes.push(src.note);
@@ -6466,7 +6755,7 @@ function describeFields(f) {
   const p = [];
   if (f.anzahl > 1) p.push('Anzahl ' + f.anzahl);
   if (f.edition) p.push('Edition ' + f.edition);
-  if (f.zustand) p.push('Zustand ' + ({ cib: 'CIB', sealed: 'Sealed', modul: 'Modul' }[f.zustand] || f.zustand));
+  if (f.zustand) p.push('Zustand ' + ({ cib: 'CIB', sealed: 'Sealed', modul: 'Modul', anleitung: 'Modul + Anleitung' }[f.zustand] || f.zustand));
   if (f.rarity) p.push('Selten');
   if (f.noteAdd) p.push('Notiz „' + f.noteAdd + '“');
   return p.join(' · ');
@@ -6967,7 +7256,8 @@ async function shareAsText() {
     lines.push((platforms[p] && platforms[p].label) || p);
     games.forEach(function(g) {
       const q = qtyOf(p, g), e = editionOf(p, g), z = zustandEnabled(p) ? getZustand(g, p) : '';
-      const extra = [q > 1 ? q + '×' : '', e, z === 'cib' ? 'CIB' : z === 'sealed' ? 'Sealed' : ''].filter(Boolean).join(', ');
+      const czv = z === 'cib' ? getCz(g, p) : 0;
+      const extra = [q > 1 ? q + '×' : '', e, z === 'cib' ? 'CIB' + (czv ? ' (' + CZ[czv].l + ')' : '') : z === 'sealed' ? 'Sealed' : z === 'anleitung' ? 'Modul + Anleitung' : ''].filter(Boolean).join(', ');
       const lk = tab === 'Wunschliste' ? wishLinkOf(p, g) : '';
       lines.push('• ' + g + (extra ? ' (' + extra + ')' : '') + (lk ? '\n  ' + lk : ''));
     });
@@ -7436,7 +7726,8 @@ async function dealBought(id) {
     await apiPost({ action: 'add', tab: 'Haben', platform: d.platform, game: d.game });
     await apiPost({ action: 'delete', tab: 'Brauchen', platform: d.platform, game: d.game });
     currentUserDocRef.collection('deals').doc(id).delete().catch(function() {});
-    showToast('"' + d.game + '" → Haben ✓');
+    if (d.total > 0) await setMetaFields(d.platform, d.game, { paid: Math.round(d.total * 100) / 100, paidAt: todayIso() });
+    showToast('"' + d.game + '" → Haben ✓' + (d.total > 0 ? ' · ' + fmtPaid(d.total) + ' als Kaufpreis' : ''));
     updateValueDisplay();
     renderDeals();
   } catch(e) { showToast('Fehler: ' + e.message, true); }

@@ -41,6 +41,7 @@
   .b.e { border: 1px solid var(--border); color: var(--text-dim); }
   .b.z-cib { background: #2E6FD9; color: #fff; }
   .b.z-sealed { background: #8B5CF6; color: #fff; }
+  .b.z-anl { background: #5B6B8C; color: #fff; }
   .buy { font-family: var(--font-body); font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 16px; background: var(--accent); color: #fff; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
   .buy:hover { opacity: 0.85; }
   .buy.s { background: transparent; color: var(--text-dim); border: 1px solid var(--border); font-weight: 500; }
@@ -147,7 +148,7 @@ function render() {
            '<div class="name">' + esc(g.n) + '</div>' +
            (g.q > 1 ? '<span class="b q">' + g.q + '×</span>' : '') +
            (g.e ? '<span class="b e">' + esc(g.e) + '</span>' : '') +
-           (g.z === 'cib' ? '<span class="b z-cib">CIB</span>' : g.z === 'sealed' ? '<span class="b z-sealed">SEALED</span>' : '') +
+           (g.z === 'cib' ? '<span class="b z-cib">CIB</span>' : g.z === 'sealed' ? '<span class="b z-sealed">SEALED</span>' : g.z === 'anleitung' ? '<span class="b z-anl">M+A</span>' : '') +
            (TAB === 'Wunschliste' ? buyBtn(g, label) : '') +
            '</div>';
     });
