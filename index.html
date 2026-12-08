@@ -3611,8 +3611,7 @@ const MARKET_ALIAS = {
   'PS3::The Last of Us': 'PS3::Last of Us', 'PS3::Unreal Tournament 3': 'PS3::Unreal Turnament 3',
   'NES::Probotector': 'NES::Contra/Probotector', 'Switch::Octopath Traveler': 'Switch::Octopath Traveller',
   'Switch::Pokémon: Schwert Edition': 'Switch::Pokémon: Schwert', 'PS5::Armored Core VI': 'PS5::Amored Core VI',
-  'PS5::Dead Space Remake': 'PS5::Dead Space', 'Ps2::Resident Evil 4': 'Ps2::Resident Evil 4 Steelbook',
-  'Ps2::Hunter the Reckoning: Wayward': 'Ps2::Hunter the Reckoning'
+  'PS5::Dead Space Remake': 'PS5::Dead Space', 'Ps2::Resident Evil 4': 'Ps2::Resident Evil 4 Steelbook'
 };
 function marketNorm(s) {
   return String(s).toLowerCase()
@@ -5691,7 +5690,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.44</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.45</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6441,7 +6440,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.44',
+    appVersion: 'v2.45',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7284,10 +7283,13 @@ function renderValueChart(pts, marks) {
     '<path d="' + area + '" class="vh-area"/>' +
     '<path d="' + path + '" class="vh-line"/>' +
     '<circle cx="' + x(lastP.d.getTime()).toFixed(1) + '" cy="' + y(lastP.v).toFixed(1) + '" r="4" class="vh-dot"/>' +
-    (marks || []).filter(function(m) { return m.t >= t0 && m.t <= t1 && m.v; }).map(function(m) {
-      const mx = x(m.t).toFixed(1), my = Math.max(T + 9, y(m.v) - 14).toFixed(1);
+    (function() { const used = []; return (marks || []).filter(function(m) { return m.t >= t0 && m.t <= t1 && m.v; }).map(function(m) {
+      const mxn = x(m.t); let myn = Math.max(T + 9, y(m.v) - 14);
+      while (used.some(function(u) { return Math.abs(u[0] - mxn) < 18 && Math.abs(u[1] - myn) < 18; })) myn += 19;
+      used.push([mxn, myn]);
+      const mx = mxn.toFixed(1), my = myn.toFixed(1);
       return '<g class="vh-ms"><circle cx="' + mx + '" cy="' + my + '" r="8"/><text x="' + mx + '" y="' + my + '" text-anchor="middle" dominant-baseline="central">' + m.no + '</text></g>';
-    }).join('') +
+    }).join(''); })() +
     '<line class="vh-cross" y1="' + T + '" y2="' + (H - B) + '" x1="-10" x2="-10"/>' +
     '<circle class="vh-hdot" r="5" cx="-10" cy="-10"/>' +
     '</svg><div class="vh-tip" id="vhTip"></div>';
