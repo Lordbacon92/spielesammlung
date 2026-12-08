@@ -3596,8 +3596,8 @@ async function autoBackup(force, note) {
   currentUserData.lastAutoBackup = Date.now();
   currentUserDocRef.update({ lastAutoBackup: currentUserData.lastAutoBackup }).catch(function() {});
   try {
-    const q = await col.orderBy(firebase.firestore.FieldPath.documentId(), 'desc').get();
-    q.docs.slice(BACKUP_KEEP).forEach(function(doc) { doc.ref.delete().catch(function() {}); });
+    const q = await col.get();
+    q.docs.slice().sort(function(a, b) { return a.id < b.id ? 1 : -1; }).slice(BACKUP_KEEP).forEach(function(doc) { doc.ref.delete().catch(function() {}); });
   } catch(e) { console.warn('Alte Sicherungen:', e); }
   return true;
 }
@@ -3605,8 +3605,8 @@ let backupList = [];
 async function loadBackups() {
   const el = document.getElementById('bkList');
   try {
-    const q = await currentUserDocRef.collection('backups').orderBy(firebase.firestore.FieldPath.documentId(), 'desc').get();
-    backupList = q.docs.map(function(d) { const o = d.data() || {}; const c = countGames(o.data || { Haben: {}, Brauchen: {} }); return { id: d.id, at: o.exportedAt, note: o.note || '', h: c.h, b: c.b }; });
+    const q = await currentUserDocRef.collection('backups').get();
+    backupList = q.docs.slice().sort(function(a, b) { return a.id < b.id ? 1 : -1; }).map(function(d) { const o = d.data() || {}; const c = countGames(o.data || { Haben: {}, Brauchen: {} }); return { id: d.id, at: o.exportedAt, note: o.note || '', h: c.h, b: c.b }; });
   } catch(e) { backupList = []; if (el) el.innerHTML = e && e.code === 'permission-denied' ? rulesHint('Die App darf noch keine Sicherungen anlegen.') : '<div class="vh-empty">Sicherungen konnten nicht geladen werden.</div>'; return; }
   renderBackups();
 }
@@ -3902,8 +3902,8 @@ function loadMarket() {
 let LIVE = { weeks: [], latest: {} };
 function loadLivePrices() {
   if (!currentUserDocRef) return;
-  currentUserDocRef.collection('prices').orderBy(firebase.firestore.FieldPath.documentId(), 'desc').limit(26).get().then(function(q) {
-    const weeks = q.docs.map(function(d) { return { id: d.id, p: (d.data() || {}).p || {} }; });
+  currentUserDocRef.collection('prices').get().then(function(q) {
+    const weeks = q.docs.slice().sort(function(a, b) { return a.id < b.id ? 1 : -1; }).slice(0, 26).map(function(d) { return { id: d.id, p: (d.data() || {}).p || {} }; });
     const latest = {};
     weeks.forEach(function(w) {                       // neueste Woche zuerst – ältere füllen nur Lücken
       Object.keys(w.p).forEach(function(k) {
@@ -6047,7 +6047,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.54</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.55</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6797,7 +6797,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.54',
+    appVersion: 'v2.55',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
