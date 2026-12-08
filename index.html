@@ -1746,22 +1746,17 @@
   .vh-ylab, .vh-xlab { font-family: var(--font-mono); font-size: 11px; fill: var(--text-dim); }
   .vh-line { fill: none; stroke: var(--value); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
   .vh-dot { fill: var(--value); stroke: var(--surface); stroke-width: 2; }
-  /* ── Eingesetzt vs. Marktwert (v2.41) ── */
-  .iv-head { font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; color: var(--text-dim); margin-top: 10px; }
-  .iv-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-  .iv-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
-  .iv-track { height: 18px; background: var(--bg2); display: flex; overflow: hidden; }
-  .iv-seg { height: 100%; }
-  .iv-paid { background: var(--text); }
-  .iv-avg { background: repeating-linear-gradient(135deg, var(--text-dim) 0 3px, transparent 3px 6px); }
-  .iv-mkt { background: var(--value); }
-  .iv-row b { white-space: nowrap; }
-  .iv-legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 11px; color: var(--text-dim); margin: 8px 0 4px; }
-  .iv-legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .iv-legend i { display: inline-block; width: 12px; height: 10px; }
-  .iv-cost { fill: none; stroke: var(--text); stroke-width: 2; }
-  .iv-mline { stroke: var(--value); stroke-width: 2; stroke-dasharray: 6 4; }
-  .iv-mlab { font-family: var(--font-mono); font-size: 11px; fill: var(--value); }
+  /* ── Wertverlauf (v2.43) ── */
+  .vh-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .vh-chip { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius); background: var(--bg2); color: var(--text-dim); }
+  .vh-chip.up { color: #1E7A41; background: rgba(46,139,74,0.12); } .vh-chip.down { color: #B42318; background: rgba(198,40,40,0.10); }
+  [data-theme="dark"] .vh-chip.up { color: #3DDC84; } [data-theme="dark"] .vh-chip.down { color: #FF6B5E; }
+  .vh-range button { min-height: 32px; }
+  .vh-area { fill: var(--value); opacity: 0.12; }
+  .vh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .vh-stats div { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+  .vh-stats small { display: block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-dim); }
+  .vh-stats b { font-size: 15px; }
   .vh-cross { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
   .vh-hdot { fill: var(--value); stroke: var(--surface); stroke-width: 2; }
   .vh-tip { display: none; position: absolute; top: 0; transform: translateX(-50%); background: var(--text); color: var(--bg); font-size: 11px; padding: 5px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap; text-align: center; }
@@ -3581,7 +3576,7 @@ const rareKeywords = [
 const zustandPriceMult = { modul: 1.0, anleitung: 1.3, cib: 2.2, sealed: 5.0 };
 
 // ── Marktpreise je Spiel (v2.41): rarity-prices.json = Ø PAL-Marktwert [lose, CIB] ──
-let MARKET = null;
+let MARKET = null, MARKET_READY = false;
 const MARKET_ALIAS = {
   "N64::Cruis'n USA": "N64::Cruisin' USA", 'PS1::Tomb Raider: Die Chronik': 'PS1::Tom Raider: Die Chronik',
   'PS3::The Last of Us': 'PS3::Last of Us', 'PS3::Unreal Tournament 3': 'PS3::Unreal Turnament 3',
@@ -3605,8 +3600,10 @@ function loadMarket() {
       const i = k.indexOf('::');
       MARKET[k.slice(0, i).toLowerCase() + '|' + marketNorm(k.slice(i + 2))] = pr[k];
     });
+    MARKET_READY = true;
+    try { rebaseValueHistory(); } catch(e) { console.warn('Verlauf-Umrechnung:', e); }
     updateValueDisplay();
-  }).catch(function() {});
+  }).catch(function() { MARKET_READY = true; });
 }
 function marketRange(name, platform) {
   if (!MARKET) return null;
@@ -3633,8 +3630,8 @@ function marketPrice(name, platform) {
   return cib;
 }
 
-function estimateGamePrice(name, platform) {
-  const mp = marketPrice(name, platform);
+function estimateGamePrice(name, platform, legacy) {
+  const mp = legacy ? null : marketPrice(name, platform);
   if (mp !== null) return Math.round(mp);
   const base = platformAvgPrice[platform] || 10;
   const lower = (name + ' ' + (getNote(name, platform) || '') + ' ' + (editionOf(platform, name) || '')).toLowerCase();
@@ -3653,12 +3650,12 @@ function estimateGamePrice(name, platform) {
   return Math.round(base * mult);
 }
 
-function estimateTotalValue() {
+function estimateTotalValue(legacy) {
   let total = 0;
   const haben = data['Haben'] || {};
   for (const [platform, games] of Object.entries(haben)) {
     for (const game of games) {
-      total += estimateGamePrice(game, platform) * qtyOf(platform, game);
+      total += estimateGamePrice(game, platform, legacy) * qtyOf(platform, game);
     }
   }
   return total;
@@ -5653,16 +5650,18 @@ function renderLoans() {
 <div id="valueModal" class="sheet-modal" onclick="if(event.target===this)closeValueHistory()">
   <div class="sheet-box">
     <h3>Wertverlauf</h3>
-    <div class="vh-now" id="vhNow">–</div>
-    <div class="sheet-sub" id="vhDelta"></div>
+    <div class="vh-top">
+      <div><div class="vh-now" id="vhNow">–</div><div class="vh-chip" id="vhDelta"></div></div>
+      <div class="seg vh-range" id="vhRange"><button data-r="90" onclick="setVhRange(90)">3M</button><button data-r="365" onclick="setVhRange(365)">1J</button><button data-r="0" onclick="setVhRange(0)">Alles</button></div>
+    </div>
     <div class="vh-wrap" id="vhChart"></div>
-    <div id="vhInvest"></div>
-    <p class="sheet-sub">Geschätzter Wert deiner Haben-Liste (ohne Konsolen &amp; Teile). Wird bei jeder Änderung automatisch gespeichert – ältere Tage werden zu Monatswerten zusammengefasst.</p>
+    <div class="vh-stats" id="vhStats"></div>
+    <p class="sheet-sub">Geschätzter Wert deiner Haben-Liste nach Ø-Marktpreisen je Spiel und Zustand. Wird bei jeder Änderung gespeichert, ältere Tage werden zu Monatswerten zusammengefasst.</p>
     <div class="cover-actions"><button class="theme-toggle" onclick="closeValueHistory()">Schließen</button></div>
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.42</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.43</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6412,7 +6411,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.42',
+    appVersion: 'v2.43',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7052,8 +7051,23 @@ function compactHistory(h) {
   });
 }
 let valueSaveTimer = null;
+// v2.43: Verlauf einmalig auf die Marktpreis-Rechnung umstellen (sonst falscher Knick am Umstellungstag)
+function rebaseValueHistory() {
+  if (!currentUserData || !currentUserDocRef || currentUserData.valueBasis === 'market1') return;
+  const h = currentUserData.valueHistory || (currentUserData.valueHistory = {});
+  const legacy = estimateTotalValue(true), now = estimateTotalValue();
+  const today = dayKey();
+  if (legacy > 0) {
+    const f = now / legacy;
+    Object.keys(h).forEach(function(k) { if (k < today) h[k].v = Math.round(h[k].v * f); });
+  }
+  h[today] = { v: now, n: totalPieces() };
+  currentUserData.valueBasis = 'market1';
+  currentUserDocRef.update({ valueBasis: 'market1' }).catch(function() {});
+  persistUserDoc().catch(function() {});
+}
 function recordValueSnapshot() {
-  if (!currentUserData || !currentUserDocRef) return;
+  if (!currentUserData || !currentUserDocRef || !MARKET_READY) return;
   const h = currentUserData.valueHistory || (currentUserData.valueHistory = {});
   const v = estimateTotalValue(), n = totalPieces(), k = dayKey();
   const keys = Object.keys(h).sort();
@@ -7087,84 +7101,36 @@ function fmtDate(d, long) {
 function openValueHistory() {
   if (!currentUserData) return;
   recordValueSnapshot();
-  const pts = historyPoints();
-  const cur = estimateTotalValue();
-  document.getElementById('vhNow').textContent = fmtEuro(cur);
-  const first = pts[0];
-  const diff = first ? cur - first.v : 0;
-  document.getElementById('vhDelta').textContent = pts.length > 1
-    ? (diff >= 0 ? '+' : '−') + fmtEuro(Math.abs(diff)) + ' seit ' + fmtDate(first.d, true)
-    : 'Der Verlauf startet heute und füllt sich automatisch.';
-  document.getElementById('vhChart').innerHTML = pts.length > 1 ? renderValueChart(pts) : '';
-  try { document.getElementById('vhInvest').innerHTML = renderInvest(); } catch(e) { console.warn('Vergleich:', e); }
+  renderVh();
   document.getElementById('valueModal').classList.add('open');
 }
+let vhRange = 0;
+function setVhRange(r) { vhRange = r; renderVh(); }
+function renderVh() {
+  const all = historyPoints();
+  const cur = estimateTotalValue();
+  const from = vhRange ? Date.now() - vhRange * 864e5 : 0;
+  let pts = all.filter(function(p) { return p.d.getTime() >= from; });
+  const before = all.filter(function(p) { return p.d.getTime() < from; });
+  if (before.length) pts.unshift({ d: new Date(from), v: before[before.length - 1].v, n: before[before.length - 1].n });
+  document.querySelectorAll('#vhRange button').forEach(function(b) { b.classList.toggle('on', +b.dataset.r === vhRange); });
+  document.getElementById('vhNow').textContent = fmtEuro(cur);
+  const chip = document.getElementById('vhDelta');
+  if (pts.length > 1) {
+    const diff = cur - pts[0].v, pc = pts[0].v ? diff / pts[0].v * 100 : 0;
+    chip.textContent = (diff >= 0 ? '▲ +' : '▼ −') + fmtEuro(Math.abs(diff)) + ' (' + (diff >= 0 ? '+' : '−') + Math.abs(pc).toFixed(1).replace('.', ',') + ' %) seit ' + fmtDate(pts[0].d, true);
+    chip.className = 'vh-chip ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '');
+  } else { chip.textContent = 'Der Verlauf startet heute und füllt sich automatisch.'; chip.className = 'vh-chip'; }
+  document.getElementById('vhChart').innerHTML = pts.length > 1 ? renderValueChart(pts) : '';
+  if (pts.length > 1) {
+    const hi = pts.reduce(function(a, b) { return b.v > a.v ? b : a; }), lo = pts.reduce(function(a, b) { return b.v < a.v ? b : a; });
+    document.getElementById('vhStats').innerHTML =
+      '<div><small>HÖCHSTER</small><b>' + fmtEuro(hi.v) + '</b></div>' +
+      '<div><small>NIEDRIGSTER</small><b>' + fmtEuro(lo.v) + '</b></div>' +
+      '<div><small>SPIELE</small><b>' + totalPieces() + '</b></div>';
+  } else document.getElementById('vhStats').innerHTML = '';
+}
 function closeValueHistory() { document.getElementById('valueModal').classList.remove('open'); }
-
-// ── Eingesetzt (Kaufpreise, sonst Ø-Marktpreis) vs. Marktwert heute (v2.41) ──
-function investData() {
-  const haben = (data && data.Haben) || {};
-  const out = { paid: 0, avg: 0, nAvg: 0, nPaid: 0, market: 0, mPaid: 0, base: 0, steps: [] };
-  Object.keys(haben).forEach(function(p) {
-    (haben[p] || []).forEach(function(g) {
-      const est = estimateGamePrice(g, p) * qtyOf(p, g);
-      out.market += est;
-      const pd = paidOf(p, g);
-      if (pd) {
-        out.paid += pd.paid; out.nPaid++; out.mPaid += est;
-        if (pd.at) out.steps.push({ t: new Date(pd.at + 'T12:00:00').getTime(), v: pd.paid });
-        else out.base += pd.paid;
-      } else { out.avg += est; out.nAvg++; }
-    });
-  });
-  out.steps.sort(function(a, b) { return a.t - b.t; });
-  return out;
-}
-function renderInvest() {
-  const d = investData();
-  const cost = d.paid, diff = d.mPaid - cost, max = Math.max(cost, d.mPaid) || 1;
-  const pct = function(v) { return (v / max * 100).toFixed(2) + '%'; };
-  if (!d.nPaid) return '<div class="iv-head">BEZAHLT VS. MARKTWERT</div><div class="sheet-sub">Noch keine Kaufpreise eingetragen.</div>';
-  let h = '<div class="iv-head">BEZAHLT VS. MARKTWERT HEUTE</div>' +
-    '<div class="sheet-sub">Für die ' + nSp(d.nPaid) + ' mit eingetragenem Kaufpreis.</div>' +
-    '<div class="iv-bars">' +
-      '<div class="iv-row"><span>Bezahlt</span><div class="iv-track"><div class="iv-seg iv-paid" style="width:' + pct(cost) + '"></div></div><b>' + fmtPaid(cost) + '</b></div>' +
-      '<div class="iv-row"><span>Marktwert</span><div class="iv-track"><div class="iv-seg iv-mkt" style="width:' + pct(d.mPaid) + '"></div></div><b>' + fmtEuro(Math.round(d.mPaid)) + '</b></div>' +
-    '</div>' +
-    '<div class="sheet-sub" style="margin-top:6px">Differenz: <b class="' + (diff >= 0 ? 'sp-pos' : 'sp-neg') + '">' + (diff >= 0 ? '+' : '−') + fmtEuro(Math.round(Math.abs(diff))) + '</b>. Die übrigen ' + d.nAvg + ' Einträge ohne Kaufpreis sind heute ca. ' + fmtEuro(Math.round(d.avg)) + ' wert und zählen hier nicht mit.</div>';
-  // Verlauf: Kosten wachsen mit jedem Kauf, gestrichelt der Marktwert heute
-  const now = Date.now();
-  const t0 = d.steps.length ? Math.min(d.steps[0].t, now - 30 * 864e5) : now - 365 * 864e5;
-  const W = 600, H = 200, L = 64, R = 12, T = 14, B = 28;
-  const vmax = Math.max(cost, d.mPaid) * 1.06, vmin = 0;
-  const x = function(t) { return L + (t - t0) / (now - t0) * (W - L - R); };
-  const y = function(v) { return T + (1 - (v - vmin) / ((vmax - vmin) || 1)) * (H - T - B); };
-  let acc = d.base, path = 'M' + x(t0).toFixed(1) + ' ' + y(acc).toFixed(1);
-  d.steps.forEach(function(st) {
-    const xx = x(st.t).toFixed(1);
-    path += ' L' + xx + ' ' + y(acc).toFixed(1);
-    acc += st.v;
-    path += ' L' + xx + ' ' + y(acc).toFixed(1);
-  });
-  path += ' L' + x(now).toFixed(1) + ' ' + y(acc).toFixed(1);
-  const fmtAxis = function(v) { return v >= 10000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k €' : Math.round(v).toLocaleString('de-DE') + ' €'; };
-  let grid = '';
-  for (let i = 0; i <= 2; i++) {
-    const v = vmin + (vmax - vmin) * i / 2, yy = y(v).toFixed(1);
-    grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" class="vh-grid"/>' +
-            '<text x="' + (L - 6) + '" y="' + yy + '" class="vh-ylab" text-anchor="end" dominant-baseline="middle">' + fmtAxis(v) + '</text>';
-  }
-  const ym = y(d.mPaid).toFixed(1);
-  h += '<svg viewBox="0 0 ' + W + ' ' + H + '" class="vh-svg" role="img" aria-label="Kosten der Sammlung über die Zeit im Vergleich zum Marktwert heute">' + grid +
-    '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ym + '" y2="' + ym + '" class="iv-mline"/>' +
-    '<text x="' + (W - R) + '" y="' + (ym - 6) + '" class="iv-mlab" text-anchor="end">Marktwert heute</text>' +
-    '<path d="' + path + '" class="iv-cost"/>' +
-    '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(new Date(t0)) + '</text>' +
-    '<text x="' + (W - R) + '" y="' + (H - 8) + '" class="vh-xlab" text-anchor="end">heute</text>' +
-  '</svg>' +
-  '<div class="sheet-sub">Linie: deine Ausgaben über die Zeit, mit jedem Kauf steigt sie. Gestrichelt: was genau diese Spiele heute wert sind.</div>';
-  return h;
-}
 
 function renderValueChart(pts) {
   const W = 600, H = 220, L = 64, R = 12, T = 12, B = 28;
@@ -7183,12 +7149,14 @@ function renderValueChart(pts) {
             '<text x="' + (L - 6) + '" y="' + yy + '" class="vh-ylab" text-anchor="end" dominant-baseline="middle">' + fmtAxis(v) + '</text>';
   }
   const path = pts.map(function(p, i) { return (i ? 'L' : 'M') + x(p.d.getTime()).toFixed(1) + ' ' + y(p.v).toFixed(1); }).join(' ');
+  const area = path + ' L' + x(t1).toFixed(1) + ' ' + (H - B) + ' L' + x(t0).toFixed(1) + ' ' + (H - B) + ' Z';
   const xl = '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(pts[0].d) + '</text>' +
              '<text x="' + (W - R) + '" y="' + (H - 8) + '" class="vh-xlab" text-anchor="end">' + fmtDate(pts[pts.length - 1].d) + '</text>';
   const lastP = pts[pts.length - 1];
   const data = JSON.stringify(pts.map(function(p) { return [x(p.d.getTime()), y(p.v), p.v, p.n, p.d.getTime(), p.monthly ? 1 : 0]; }));
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" class="vh-svg" data-pts=\'' + data + '\' onpointermove="vhHover(event,this)" onpointerleave="vhLeave(this)" onpointerdown="vhHover(event,this)">' +
     grid + xl +
+    '<path d="' + area + '" class="vh-area"/>' +
     '<path d="' + path + '" class="vh-line"/>' +
     '<circle cx="' + x(lastP.d.getTime()).toFixed(1) + '" cy="' + y(lastP.v).toFixed(1) + '" r="4" class="vh-dot"/>' +
     '<line class="vh-cross" y1="' + T + '" y2="' + (H - B) + '" x1="-10" x2="-10"/>' +
