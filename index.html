@@ -5682,7 +5682,7 @@ function renderLoans() {
     <h3>Wertverlauf</h3>
     <div class="vh-top">
       <div><div class="vh-now" id="vhNow">–</div><div class="vh-chip" id="vhDelta"></div></div>
-      <div class="seg vh-range" id="vhRange"><button data-r="90" onclick="setVhRange(90)">3M</button><button data-r="365" onclick="setVhRange(365)">1J</button><button data-r="0" onclick="setVhRange(0)">Alles</button></div>
+      <div class="seg vh-range" id="vhRange"><button data-r="30" onclick="setVhRange(30)">1M</button><button data-r="90" onclick="setVhRange(90)">3M</button><button data-r="365" onclick="setVhRange(365)">1J</button><button data-r="0" onclick="setVhRange(0)">Alles</button></div>
     </div>
     <div class="vh-wrap" id="vhChart"></div>
     <div class="vh-stats" id="vhStats"></div>
@@ -5692,7 +5692,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.47</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.48</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6442,7 +6442,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.47',
+    appVersion: 'v2.48',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -7153,7 +7153,9 @@ function renderVh() {
     chip.className = 'vh-chip ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '');
   } else { chip.textContent = 'Der Verlauf startet heute und füllt sich automatisch.'; chip.className = 'vh-chip'; }
   const ds = vhDashData(all);
-  document.getElementById('vhChart').innerHTML = pts.length > 1 ? renderValueChart(pts, ds.milestones) : '';
+  const startsLater = vhRange && all.length && all[0].d.getTime() > from;
+  document.getElementById('vhChart').innerHTML = (pts.length > 1 ? renderValueChart(pts, ds.milestones, vhRange ? from : 0) : '') +
+    (startsLater ? '<div class="sheet-sub" style="margin-top:4px">Aufzeichnung startet am ' + fmtDate(all[0].d, true) + ' – davor gibt es noch keine Werte.</div>' : '');
   const hi = all.length ? all.reduce(function(a, b) { return b.v > a.v ? b : a; }) : { v: cur };
   const top = ds.top[0];
   document.getElementById('vhStats').innerHTML =
@@ -7258,10 +7260,10 @@ function renderVhMore(ds) {
 }
 function closeValueHistory() { document.getElementById('valueModal').classList.remove('open'); }
 
-function renderValueChart(pts, marks) {
+function renderValueChart(pts, marks, tStart) {
   const W = 600, H = 220, L = 64, R = 12, T = 12, B = 28;
   const fmtAxis = function(v) { return v >= 10000 ? (v / 1000).toFixed(1).replace('.', ',') + 'k €' : Math.round(v).toLocaleString('de-DE') + ' €'; };
-  const t0 = pts[0].d.getTime(), t1 = pts[pts.length - 1].d.getTime();
+  const t0 = Math.min(tStart || Infinity, pts[0].d.getTime()), t1 = Math.max(pts[pts.length - 1].d.getTime(), tStart ? Date.now() : 0);
   let vmin = Math.min.apply(null, pts.map(function(p) { return p.v; }));
   let vmax = Math.max.apply(null, pts.map(function(p) { return p.v; }));
   if (vmax === vmin) { vmax += 50; vmin = Math.max(0, vmin - 50); }
@@ -7276,7 +7278,7 @@ function renderValueChart(pts, marks) {
   }
   const path = pts.map(function(p, i) { return (i ? 'L' : 'M') + x(p.d.getTime()).toFixed(1) + ' ' + y(p.v).toFixed(1); }).join(' ');
   const area = path + ' L' + x(t1).toFixed(1) + ' ' + (H - B) + ' L' + x(t0).toFixed(1) + ' ' + (H - B) + ' Z';
-  const xl = '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(pts[0].d) + '</text>' +
+  const xl = '<text x="' + L + '" y="' + (H - 8) + '" class="vh-xlab">' + fmtDate(new Date(t0), !!tStart) + '</text>' +
              '<text x="' + (W - R) + '" y="' + (H - 8) + '" class="vh-xlab" text-anchor="end">' + fmtDate(pts[pts.length - 1].d) + '</text>';
   const lastP = pts[pts.length - 1];
   const data = JSON.stringify(pts.map(function(p) { return [x(p.d.getTime()), y(p.v), p.v, p.n, p.d.getTime(), p.monthly ? 1 : 0]; }));
