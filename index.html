@@ -3622,7 +3622,8 @@ function marketNorm(s) {
 function loadMarket() {
   if (MARKET) return;
   MARKET = {};
-  fetch('rarity-prices.json').then(function(r) { return r.ok ? r.json() : {}; }).then(function(j) {
+  // Erst frisch vom Server (Preise ändern sich), offline aus dem Cache
+  fetch('rarity-prices.json?t=' + Date.now()).catch(function() { return fetch('rarity-prices.json'); }).then(function(r) { return r.ok ? r.json() : {}; }).then(function(j) {
     const pr = (j && j.prices) || {};
     Object.keys(pr).forEach(function(k) {
       const i = k.indexOf('::');
@@ -5691,7 +5692,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.46</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.47</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6441,7 +6442,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.46',
+    appVersion: 'v2.47',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
