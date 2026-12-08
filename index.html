@@ -1741,7 +1741,7 @@
   .cover-big img { max-width: 100%; max-height: 56vh; object-fit: contain; display: block; }
   .cover-src { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
   .cover-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .cover-actions .theme-toggle, .backup-bar .theme-toggle { position: static; box-shadow: none; }
+  .cover-actions .theme-toggle, .backup-bar .theme-toggle, .sheet-box .theme-toggle { position: static; box-shadow: none; }
 
   #modalText { white-space: pre-line; }
 
@@ -1854,6 +1854,12 @@
   .vh-ms circle { fill: var(--surface); stroke: var(--value); stroke-width: 2; }
   .vh-ms text { font: 700 10px var(--font-mono); fill: var(--value); }
   .vh-empty { font-size: 13px; color: var(--text-dim); }
+  .tr-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .tr-row:last-child { border-bottom: none; }
+  .tr-nm { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+  .tr-nm small { display: block; font-weight: 400; font-size: 11px; color: var(--text-dim); }
+  .tr-row .theme-toggle { min-height: 40px; }
+  .tr-row .icon-btn { min-width: 40px; min-height: 40px; }
   .vh-sub { font-size: 12px; font-weight: 600; color: var(--text-dim); margin: 8px 0 2px; }
   .vh-mv { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); }
   .vh-mv .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2569,6 +2575,10 @@ async function apiGet() {
     if (!currentUserData.valueHistory) currentUserData.valueHistory = {};
   }
   metaCache = currentUserData.meta;
+  if (!Array.isArray(currentUserData.trash)) currentUserData.trash = [];
+  currentUserData.trash = currentUserData.trash.filter(function(t) { return t && Date.now() - (t.at || 0) < TRASH_DAYS * 864e5; });
+  setTimeout(function() { if (typeof updateTrashCount === 'function') updateTrashCount(); }, 0);
+  setTimeout(function() { autoBackup(false).catch(function(e) { console.warn('Auto-Sicherung:', e); }); }, 6000);
   setTimeout(loadMarket, 0);
   setTimeout(loadLivePrices, 0);
   if (!Array.isArray(currentUserData.loans)) currentUserData.loans = [];
@@ -2590,7 +2600,8 @@ async function persistUserDoc() {
     meta: currentUserData.meta,
     platforms: currentUserData.platforms,
     covers: currentUserData.covers || {},
-    valueHistory: currentUserData.valueHistory || {}
+    valueHistory: currentUserData.valueHistory || {},
+    trash: currentUserData.trash || []
   });
   // Offline: Firestore speichert lokal und synchronisiert später – nicht auf den Server warten
   if (!navigator.onLine) {
@@ -3511,22 +3522,138 @@ async function saveEdit(index) {
 
 function deleteGame(index) {
   const name = getTabData()[currentPlatform][index];
-  openModal('"' + name + '" wirklich loeschen?', async function() {
+  openModal('"' + name + '" in den Papierkorb legen?\n\nDu kannst es 30 Tage lang wiederherstellen.', async function() {
     const wrap = document.getElementById('giw-' + index);
     const decay = animPixelDecay(wrap);
+    const k = currentPlatform + '::' + name;
+    const snap = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tab: getTabKey(), platform: currentPlatform, game: name,
+      meta: Object.assign({}, currentUserData.meta[k] || {}), cover: (currentUserData.covers || {})[k] || null, at: Date.now() };
+    currentUserData.trash = [snap].concat(currentUserData.trash || []).slice(0, TRASH_MAX);
     try {
       await apiPost({ action: 'delete', tab: getTabKey(), platform: currentPlatform, game: name });
       await decay.done;
-      showToast('"' + name + '" geloescht');
+      updateTrashCount();
+      showToast('"' + name + '" im Papierkorb');
       renderGames();
       renderPlatformButtons();
       updateValueDisplay();
     } catch(e) {
       decay.undo();
+      currentUserData.trash = (currentUserData.trash || []).filter(function(t) { return t.id !== snap.id; });
       showToast('Fehler: ' + e.message, true);
     }
   });
 }
+
+// ══════════════════════════════════════════════════════
+// PAPIERKORB & AUTOMATISCHE SICHERUNG (v2.53)
+// ══════════════════════════════════════════════════════
+const TRASH_DAYS = 30, TRASH_MAX = 300, BACKUP_EVERY_DAYS = 7, BACKUP_KEEP = 8;
+function updateTrashCount() {
+  const n = (currentUserData && currentUserData.trash || []).length;
+  const el = document.getElementById('trashCount'); if (el) el.textContent = n ? '(' + n + ')' : '';
+}
+function tabLabel(t) { return t === 'Wunschliste' ? 'Wunschliste' : t; }
+function trashEsc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+async function restoreTrash(id) {
+  const t = (currentUserData.trash || []).find(function(x) { return x.id === id; });
+  if (!t) return;
+  const k = t.platform + '::' + t.game;
+  const list = ((currentUserData.data[t.tab] || {})[t.platform] || []);
+  currentUserData.trash = currentUserData.trash.filter(function(x) { return x.id !== id; });
+  if (!currentUserData.meta[k] && t.meta && Object.keys(t.meta).length) currentUserData.meta[k] = t.meta;
+  if (t.cover && currentUserData.covers && currentUserData.covers[k] === undefined) currentUserData.covers[k] = t.cover;
+  try {
+    if (list.indexOf(t.game) === -1) await apiPost({ action: 'add', tab: t.tab, platform: t.platform, game: t.game });
+    else await persistUserDoc();
+    showToast('"' + t.game + '" wiederhergestellt ✓');
+    renderPlatformButtons(); if (currentPlatform) renderGames(); updateValueDisplay();
+  } catch(e) { showToast('Fehler: ' + e.message, true); }
+  updateTrashCount(); renderTrash();
+}
+async function purgeTrash(id) {
+  currentUserData.trash = (currentUserData.trash || []).filter(function(x) { return id && x.id !== id; });
+  try { await persistUserDoc(); } catch(e) { showToast('Speichern fehlgeschlagen', true); }
+  updateTrashCount(); renderTrash();
+}
+function emptyTrash() {
+  const n = (currentUserData.trash || []).length; if (!n) return;
+  openModal(nSp(n) + ' endgültig löschen?\n\nDas kann nicht rückgängig gemacht werden.', function() { purgeTrash(null); }, 'Endgültig löschen');
+}
+// Sicherung: Kopie der ganzen Sammlung unter users/{uid}/backups/{Datum}
+function backupPayload(note) {
+  return { app: 'COLLECT', format: 1, auto: true, note: note || '', exportedAt: new Date().toISOString(), displayName: currentUserData.displayName || '',
+    data: currentUserData.data, meta: currentUserData.meta || {}, platforms: currentUserData.platforms || [], covers: currentUserData.covers || {},
+    valueHistory: currentUserData.valueHistory || {}, loans: currentUserData.loans || [] };
+}
+async function autoBackup(force, note) {
+  if (!currentUserData || !currentUserDocRef) return false;
+  if (!force && Date.now() - (currentUserData.lastAutoBackup || 0) < BACKUP_EVERY_DAYS * 864e5) return false;
+  const d = new Date(), id = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') +
+    (force ? '_' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') : '');
+  const col = currentUserDocRef.collection('backups');
+  await col.doc(id).set(JSON.parse(JSON.stringify(backupPayload(note))));
+  currentUserData.lastAutoBackup = Date.now();
+  currentUserDocRef.update({ lastAutoBackup: currentUserData.lastAutoBackup }).catch(function() {});
+  try {
+    const q = await col.orderBy(firebase.firestore.FieldPath.documentId(), 'desc').get();
+    q.docs.slice(BACKUP_KEEP).forEach(function(doc) { doc.ref.delete().catch(function() {}); });
+  } catch(e) { console.warn('Alte Sicherungen:', e); }
+  return true;
+}
+let backupList = [];
+async function loadBackups() {
+  const el = document.getElementById('bkList');
+  try {
+    const q = await currentUserDocRef.collection('backups').orderBy(firebase.firestore.FieldPath.documentId(), 'desc').get();
+    backupList = q.docs.map(function(d) { const o = d.data() || {}; const c = countGames(o.data || { Haben: {}, Brauchen: {} }); return { id: d.id, at: o.exportedAt, note: o.note || '', h: c.h, b: c.b }; });
+  } catch(e) { backupList = []; if (el) el.innerHTML = '<div class="vh-empty">Sicherungen konnten nicht geladen werden.</div>'; return; }
+  renderBackups();
+}
+function renderBackups() {
+  const el = document.getElementById('bkList'); if (!el) return;
+  el.innerHTML = backupList.length ? backupList.map(function(b) {
+    const d = b.at ? new Date(b.at) : null;
+    return '<div class="tr-row"><span class="tr-nm">' + (d ? d.toLocaleDateString('de-DE') + ' · ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : b.id) +
+      '<small>' + b.h + ' Haben · ' + b.b + ' Brauchen' + (b.note ? ' · ' + trashEsc(b.note) : '') + '</small></span>' +
+      '<button class="theme-toggle" onclick="restoreBackup(\'' + b.id + '\')">Wiederherstellen</button></div>';
+  }).join('') : '<div class="vh-empty">Noch keine Sicherung – die erste entsteht automatisch beim nächsten Start.</div>';
+}
+async function backupNow() {
+  try { await autoBackup(true, 'manuell'); showToast('Sicherung erstellt ✓'); loadBackups(); } catch(e) { showToast('Sicherung fehlgeschlagen: ' + e.message, true); }
+}
+function restoreBackup(id) {
+  const b = backupList.find(function(x) { return x.id === id; }); if (!b) return;
+  const alt = countGames(currentUserData.data);
+  openModal('Sicherung vom ' + (b.at ? new Date(b.at).toLocaleDateString('de-DE') : id) + ' wiederherstellen?\n\nSicherung: ' + b.h + ' Haben / ' + b.b + ' Brauchen\nAktuell: ' + alt.h + ' Haben / ' + alt.b + ' Brauchen\n\nDer jetzige Stand wird vorher automatisch gesichert.', async function() {
+    try {
+      await autoBackup(true, 'vor Wiederherstellung');
+      const snap = await currentUserDocRef.collection('backups').doc(id).get();
+      if (!snap.exists) { showToast('Sicherung nicht gefunden', true); return; }
+      await applyBackup(snap.data());
+      closeTrash();
+    } catch(e) { showToast('Wiederherstellen fehlgeschlagen: ' + e.message, true); }
+  }, 'Wiederherstellen');
+}
+function renderTrash() {
+  const el = document.getElementById('trList'); if (!el) return;
+  const list = (currentUserData && currentUserData.trash) || [];
+  el.innerHTML = list.length ? list.map(function(t) {
+    const left = Math.max(1, Math.ceil((t.at + TRASH_DAYS * 864e5 - Date.now()) / 864e5));
+    return '<div class="tr-row"><span class="tr-nm">' + trashEsc(t.game) + '<small>' + trashEsc(vhPlat(t.platform)) + ' · ' + tabLabel(t.tab) + ' · gelöscht ' + new Date(t.at).toLocaleDateString('de-DE') + ' · noch ' + left + ' Tage</small></span>' +
+      '<button class="theme-toggle" onclick="restoreTrash(\'' + t.id + '\')">Zurückholen</button>' +
+      '<button class="icon-btn del" aria-label="Endgültig löschen" title="Endgültig löschen" onclick="purgeTrash(\'' + t.id + '\')">&#10005;</button></div>';
+  }).join('') : '<div class="vh-empty">Der Papierkorb ist leer.</div>';
+  const eb = document.getElementById('trEmpty'); if (eb) eb.style.display = list.length ? '' : 'none';
+}
+function openTrash() {
+  if (!currentUserData) return;
+  renderTrash();
+  document.getElementById('bkList').innerHTML = '<div class="vh-empty">Lade Sicherungen …</div>';
+  document.getElementById('trashModal').classList.add('open');
+  loadBackups();
+}
+function closeTrash() { document.getElementById('trashModal').classList.remove('open'); }
 
 // ── Pixel-Zerfall beim Löschen (v2.15) ──────────────────────────────────────
 function animPixelDecay(wrap) {
@@ -5620,6 +5747,23 @@ function onBarcodeFound(ean) {
   <button class="theme-toggle" onclick="document.getElementById('backupImportInput').click()" title="Sammlung aus Backup-Datei wiederherstellen">&#11014; Backup importieren</button>
   <input type="file" id="backupImportInput" accept="application/json,.json" style="display:none" onchange="handleBackupImport(event)">
   <button class="theme-toggle" onclick="openLoans()" title="Verliehene Spiele anzeigen">Verliehen <span class="loan-count" id="loanCount"></span></button>
+  <button class="theme-toggle" onclick="openTrash()" title="Gelöschte Spiele und automatische Sicherungen">Papierkorb <span class="loan-count" id="trashCount"></span></button>
+</div>
+
+<div id="trashModal" class="sheet-modal" onclick="if(event.target===this)closeTrash()">
+  <div class="sheet-box vh-box" role="dialog" aria-label="Papierkorb und Sicherungen">
+    <h3>Papierkorb</h3>
+    <p class="sheet-sub">Gelöschte Spiele bleiben 30 Tage hier – mit Zustand, Kaufpreis, Notiz und Cover.</p>
+    <div id="trList"></div>
+    <div class="zp-actions"><button type="button" class="theme-toggle" id="trEmpty" onclick="emptyTrash()">Papierkorb leeren</button></div>
+    <h3 style="margin-top:12px">Sicherungen</h3>
+    <p class="sheet-sub">Einmal pro Woche sichert die App automatisch die ganze Sammlung. Die letzten 8 Sicherungen bleiben erhalten.</p>
+    <div id="bkList"></div>
+    <div class="zp-actions">
+      <button type="button" class="theme-toggle" onclick="backupNow()">Jetzt sichern</button>
+      <button type="button" class="modal-btn cancel" onclick="closeTrash()">Schließen</button>
+    </div>
+  </div>
 </div>
 
 <div id="loanModal" class="sheet-modal" onclick="if(event.target===this)closeLoans()">
@@ -5897,7 +6041,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.52</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.53</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6647,7 +6791,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.52',
+    appVersion: 'v2.53',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
