@@ -2659,9 +2659,13 @@ function startLoadHints() {
     const h = document.getElementById('loadingHint'); if (h) h.textContent = LOAD_HINTS[i];
   }, 1100);
 }
+let loadTickStep = 0;
 function setLoadProgress(pct) {
   const bar = document.getElementById('loadingBar');
   if (bar) bar.style.width = pct + '%';
+  const step = Math.floor(pct / 10);
+  if (pct <= 0) loadTickStep = 0;
+  else if (step > loadTickStep) { loadTickStep = step; try { SFX.loadTick(step); } catch(e) {} }
   const pc = document.getElementById('loadingPct');
   if (pc) pc.textContent = Math.round(pct) + ' %';
   // No scrubbing — video plays normally
@@ -2703,6 +2707,7 @@ async function init() {
   // Ladevideo schneller abspielen; Balken läuft exakt mit dem Video mit
   const VIDEO_RATE = 2;                 // 5,9 s Video → ca. 3 s
   const vid = document.getElementById('loadingVideo');
+  try { SFX.loadStart(); SFX.humStart(); } catch(e) {}
   let videoOk = false;
   if (vid) {
     vid.pause();
@@ -2750,6 +2755,7 @@ async function init() {
   } catch(e) {
     clearInterval(ticker);
     clearTimeout(warnTimer);
+    try { SFX.humStop(); } catch(e2) {}
     const errMsg = e && e.message ? e.message : String(e);
     document.getElementById('loadingOverlay').innerHTML =
       '<div class="loading-text" style="color:var(--accent)">FEHLER</div>' +
@@ -2803,6 +2809,7 @@ async function autoRarity() {
 
 // ── Power-On-Boot beim App-Start (v2.14) ─────────────────────────────────
 function bootTransition() {
+  try { SFX.humStop(); } catch(e) {}
   const ov = document.getElementById('loadingOverlay');
   const reduced = animsOff();
   if (!ov || reduced) { if (ov) ov.classList.add('hidden'); SFX.boot(); return; }
@@ -4045,6 +4052,38 @@ const SFX = (function() {
       const f = hiss(t + 0.03, 0.5, 0.18, 400, 0.7);        // Rauschen
       f.frequency.exponentialRampToValueAtTime(5000, t + 0.5);
       tone('sine', 900, 7800, t + 0.08, 0.45, 0.05);        // Röhrenpfeifen
+    },
+    // Ladebildschirm (v2.52): Fernseher geht an
+    loadStart: function() {
+      if (!ok()) return; const t = ctx.currentTime;
+      tone('sine', 70, 45, t, 0.18, 0.45);                  // Relais
+      hiss(t, 0.05, 0.3, 3500, 1.2);                        // Klick
+      const f = hiss(t + 0.04, 0.45, 0.12, 500, 0.7);       // Statik
+      f.frequency.exponentialRampToValueAtTime(4000, t + 0.45);
+    },
+    // Ladebildschirm: leises Röhrenbrummen + Rauschen, bis die App startet
+    humStart: function() {
+      if (!ok() || this._hum) return; const t = ctx.currentTime;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.4); g.connect(master);
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 50;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180;
+      o.connect(lp); lp.connect(g); o.start(t);
+      const n = noise(), hf = ctx.createBiquadFilter(), hg = ctx.createGain();
+      hf.type = 'highpass'; hf.frequency.value = 6000; hg.gain.value = 0.35;
+      n.connect(hf); hf.connect(hg); hg.connect(g); n.start(t);
+      this._hum = { g: g, nodes: [o, n] };
+    },
+    humStop: function() {
+      const h = this._hum; if (!h || !ctx) return; this._hum = null;
+      const t = ctx.currentTime;
+      try { h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(Math.max(h.g.gain.value, 0.0001), t); h.g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); } catch(e) {}
+      h.nodes.forEach(function(nd) { try { nd.stop(t + 0.35); } catch(e) {} });
+    },
+    // Ladebalken: ein Block mehr = kurzer, steigender 8-Bit-Ton
+    loadTick: function(step) {
+      if (!ok()) return; const t = ctx.currentTime;
+      const scale = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880, 1047];
+      tone('square', scale[Math.min(step, scale.length - 1)], scale[Math.min(step, scale.length - 1)], t, 0.045, 0.06);
     },
     // App-Start: großer Röhren-Einschaltmoment
     boot: function() {
@@ -5858,7 +5897,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.51</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.52</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6608,7 +6647,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.51',
+    appVersion: 'v2.52',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
