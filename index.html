@@ -3655,7 +3655,8 @@ function marketPrice(name, platform) {
   const note = (getNote(name, platform) || '').toLowerCase();
   if (/disc only|nur disc|nur cd|lose|loose|ohne h(ü|ue)lle|ohne ovp/.test(note)) return lose;
   if (/sealed|versiegelt/.test(note)) return cib * 2;
-  return cib;
+  const czd = getCz(name, platform);
+  return cib * (czd ? CZ_MULT[czd] : 1);
 }
 
 function estimateGamePrice(name, platform, legacy) {
@@ -5690,7 +5691,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.45</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.46</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6440,7 +6441,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.45',
+    appVersion: 'v2.46',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
