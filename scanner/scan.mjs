@@ -6,6 +6,7 @@ import {
   median, parseItem, sellerOk, evaluate, userOpts, dealId, buildTasks, conditionOk, variantReason, quantile, contextReason,
   descriptionReason, htmlToText, norm, aliasNames, matchGame, typoVariants, fixTypos, foreignWords, learnedBlock, AUFL_WORDS
 } from './lib.mjs';
+import { runRadar } from './radar.mjs';
 
 const REF_MAX_AGE = 14 * 864e5;       // Referenzpreis bleibt 14 Tage gültig
 const AUC_MAX_AGE = 90 * 864e5;       // Auktionsergebnisse zählen 90 Tage
@@ -13,6 +14,9 @@ const AUC_MIN = 3;                    // ab 3 Auktionen gilt der Auktions-Durchs
 const DEAL_TTL = 3 * 864e5;           // nicht mehr gesehene Angebote nach 3 Tagen entfernen
 const PRICE_CALLS = 4;                // pro Lauf: so viele Abfragen für Preise der Haben-Liste (~1 Durchgang je Woche)
 const PRICE_MIN_N = 3;                // ab 3 passenden Sofortkauf-Angeboten gilt ein Preis
+const RADAR_CALLS = 6;                // pro Lauf: Ahnungslos-Radar-Suchen (+ bis zu 4 Beschreibungen)
+const RADAR_DESC = 4;
+const RADAR_TTL = 2 * 864e5;          // Radar-Treffer ohne Wiedersehen nach 2 Tagen entfernen
 
 // Kalenderwoche als Schlüssel, z. B. 2026-W50
 export function isoWeek(ts) {
@@ -50,13 +54,15 @@ export function makeEbay({ clientId, clientSecret, zip }) {
     token = j.access_token; tokenExp = Date.now() + (j.expires_in || 7200) * 1000;
     return token;
   }
-  async function search({ q, sort, auctionOnly, category, limit, pickup }) {
+  async function search({ q, sort, auctionOnly, category, limit, pickup, maxPrice, extended }) {
     const filters = pickup
       ? ['pickupCountry:DE', 'pickupPostalCode:' + pickup.zip, 'pickupRadius:' + pickup.radius, 'pickupRadiusUnit:km',
          'deliveryOptions:{SELLER_ARRANGED_LOCAL_PICKUP}', 'priceCurrency:EUR']
       : ['deliveryCountry:DE', 'priceCurrency:EUR'];
     if (auctionOnly) filters.push('buyingOptions:{AUCTION}');
+    if (maxPrice) filters.push('price:[..' + maxPrice + ']');
     const params = new URLSearchParams({ q, limit: String(limit || 200), filter: filters.join(',') });
+    if (extended) params.set('fieldgroups', 'EXTENDED');
     if (sort) params.set('sort', sort);
     if (category) params.set('category_ids', category);
     const url = 'https://api.ebay.com/buy/browse/v1/item_summary/search?' + params.toString();
@@ -123,7 +129,7 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
   // Aus „Ausblenden mit Grund“ lernen
   const learnedUpd = [];
   for (const [id, d] of existing) {
-    if (d.status !== 'hidden' || !d.hideReason || d.learned || d.kind === 'konvolut') continue;
+    if (d.status !== 'hidden' || !d.hideReason || d.learned || d.kind === 'konvolut' || d.kind === 'radar') continue;
     const k = d.platform + '::' + d.game;
     const L = learn[k] = learn[k] || { words: [] };
     if (d.hideReason === 'wrong') {
@@ -238,6 +244,17 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
   if (Object.keys(priceUpd).length) await store.writePrices(week, priceUpd).catch(e => log('  ! Preise speichern: ' + e.message));
   used += priceCalls;
   stats.priceProgress = priceCursor + '/' + haben.length;
+
+  // ── Ahnungslos-Radar (unabhängig von der Brauchen-Liste) ──
+  let radarCursor = state.radarCursor || 0;
+  stats.radar = 0;
+  if (opts.radar && budget - used > 30) {
+    try {
+      const r = await runRadar({ ebay, opts, brauchen, existing, cursor: radarCursor, calls: RADAR_CALLS, descCalls: RADAR_DESC, now, log });
+      used += r.used; radarCursor = r.cursor; stats.radar = r.deals.size; stats.radarItems = r.stats.items;
+      for (const [id, d] of r.deals) { seen.add(id); found.set(id, d); }
+    } catch (e) { stats.errors++; log('  ! Radar: ' + e.message); if (/Token/.test(e.message)) throw e; }
+  }
 
   const searchBudget = Math.floor(budget * 0.8);           // Rest für Beschreibungen
   // Favoriten: in jedem Lauf neue Angebote prüfen (max. 15)
@@ -390,6 +407,11 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
   }
   for (const [id, old] of existing) {
     if (found.has(id)) continue;
+    if (old.kind === 'radar') {                          // Radar-Suchen laufen reihum – nur Ende/Alter zählt
+      const ended = old.endsAt && Date.parse(old.endsAt) < now - 3600000;
+      if (ended || now - (old.lastSeen || 0) > RADAR_TTL || !opts.radar) deletes.push(id);
+      continue;
+    }
     if (badItems[old.itemId]) { deletes.push(id); continue; }
     if (old.ref && !old.refSrc && old.kind !== 'konvolut' && old.status !== 'hidden') { deletes.push(id); continue; }   // alter, zu hoher Marktwert
     if (seen.has(id)) continue;                          // Beschreibung noch nicht geprüft – behalten
@@ -410,10 +432,11 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
     refFor(pg.slice(0, j), pg.slice(j + 2), cls);
   }
   for (const k of Object.keys(auc)) { auc[k] = auc[k].filter(x => now - x.at < AUC_MAX_AGE); if (!auc[k].length) delete auc[k]; }
-  await store.setState({ cursor, refs, binRefs, auc, badItems, learn, refVersion: 3, priceWeek: week, priceCursor, lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
+  await store.setState({ cursor, radarCursor, refs, binRefs, auc, badItems, learn, refVersion: 3, priceWeek: week, priceCursor, lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
 
   // ── Push ──
-  const notify = fresh.filter(d => d.score <= opts.notifyBelow || (d.target && d.total <= d.target)).sort((a, b) => a.score - b.score);
+  const notify = fresh.filter(d => d.kind === 'radar' ? d.radar >= opts.radarNotify : (d.score <= opts.notifyBelow || (d.target && d.total <= d.target)))
+    .sort((a, b) => (a.kind === 'radar' ? 1 - a.radar / 100 : a.score) - (b.kind === 'radar' ? 1 - b.radar / 100 : b.score));
   return { stats, used, fresh, notify, opts };
 }
 
@@ -423,10 +446,17 @@ export async function sendNtfy(topic, deals, fetchFn = fetch) {
   const list = deals.slice(0, 4);
   for (const d of list) {
     const pct = Math.round(d.score * 100);
+    const radar = d.kind === 'radar';
     await fetchFn('https://ntfy.sh/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(radar ? {
+        topic,
+        title: 'Ahnungslos ' + d.radar + ' – ' + fmt(d.total) + (d.est ? ' (erkannt ~' + Math.round(d.est) + ' €)' : ''),
+        message: d.title + '\n' + (d.reasons || []).filter(r => r[0] !== '−').join(' · ') +
+          (d.type === 'auction' ? ' · Auktion, ' + d.bids + ' Gebote' : ' · Sofortkauf'),
+        click: d.url, tags: ['mag'], priority: d.radar >= 85 ? 5 : 4
+      } : {
         topic,
         title: (d.kind === 'konvolut' ? 'Konvolut: ' : '') + d.game + ' (' + d.platform + ') – ' + fmt(d.total),
         message: d.title + '\n' + (d.ref ? pct + ' % vom Marktpreis (~' + fmt(d.ref) + ')' : 'Unter deinem Zielpreis') +

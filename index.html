@@ -2069,6 +2069,12 @@
   .dt-priv { border-color: var(--green); color: var(--green); }
   .dt-pick { border-color: var(--accent2); color: var(--accent2); }
   .dt-same { border-color: var(--purple); color: var(--purple); cursor: pointer; }
+  .dt-neg { opacity: 0.6; text-decoration: line-through; }
+  .deal-save.radar { border-color: var(--value); color: var(--value); }
+  .deal-save.radar.hot { background: var(--value); color: var(--bg); }
+  .radar-intro { font-size: 12.5px; line-height: 1.5; color: var(--text-dim); margin: 2px 0 10px; }
+  .radar-links { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .radar-links a { font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 12px; border: 1px solid var(--border); color: var(--text); text-decoration: none; }
   .deal-note { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.4; border-radius: 6px; padding: 7px 9px; }
   .deal-note-offer { color: var(--value); background: color-mix(in srgb, var(--value) 10%, transparent); }
   .deal-note-warn { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -6047,7 +6053,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.55</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.56</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6797,7 +6803,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.55',
+    appVersion: 'v2.56',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -8090,7 +8096,7 @@ document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { clo
 // DEALS (v2.23) – Schnäppchen-Scanner für die Brauchen-Liste
 // Der Scanner läuft als GitHub Action (scanner/scan.mjs) und schreibt nach users/{uid}/deals.
 // ══════════════════════════════════════════════════════
-const DEAL_DEFAULTS = { zip: '', pickupRadius: 50, condition: 'cib', enabled: false, threshold: 0.6, minSave: 5, notifyBelow: 0.5, auctionHours: 12, excludeNtsc: true, minSellerPct: 95, minSellerFb: 0, ntfyTopic: '', konvolut: true };
+const DEAL_DEFAULTS = { zip: '', pickupRadius: 50, condition: 'cib', enabled: false, threshold: 0.6, minSave: 5, notifyBelow: 0.5, auctionHours: 12, excludeNtsc: true, minSellerPct: 95, minSellerFb: 0, ntfyTopic: '', konvolut: true, radar: true, radarMax: 80, radarMin: 45, radarNotify: 75 };
 let dealsList = [];          // alle Deal-Dokumente
 let dealState = null;        // users/{uid}/dealMeta/state
 let dealsUnsub = [];
@@ -8117,6 +8123,7 @@ function dealEur0(n) { return '~' + Math.round(Number(n) || 0).toLocaleString('d
 function dealStillWanted(d) {
   const br = (data && data.Brauchen) || {};
   const list = br[d.platform] || [];
+  if (d.kind === 'radar') return true;
   if (d.kind === 'konvolut') return (d.matched || []).some(function(g) { return list.indexOf(g) !== -1; });
   return list.indexOf(d.game) !== -1;
 }
@@ -8124,6 +8131,7 @@ function dealVisible() {
   const now = Date.now();
   return dealsList.filter(function(d) {
     if (d.endsAt && Date.parse(d.endsAt) < now) return false;
+    if (d.kind === 'radar') { const o = dealOpts(); return o.radar !== false && (d.radar || 0) >= o.radarMin && (d.total || 0) <= o.radarMax; }
     if (dealOpts().condition !== 'all' && d.cls !== 'cib' && d.cls !== 'sealed') return false;   // nur komplett mit OVP
     return dealStillWanted(d);
   });
@@ -8152,7 +8160,7 @@ function dealsStop() {
 function updateDealBadge() {
   const b = document.getElementById('dealBadge');
   if (!b) return;
-  const n = dealVisible().filter(function(d) { return d.status === 'new'; }).length;
+  const n = dealVisible().filter(function(d) { return d.status === 'new' && (d.kind !== 'radar' || d.radar >= dealOpts().radarNotify); }).length;
   b.textContent = n > 9 ? '9+' : String(n);
   b.style.display = n ? '' : 'none';
 }
@@ -8231,24 +8239,29 @@ function renderDeals(err) {
   if (!list) return;
   const all = dealVisible();
   const active = all.filter(function(d) { return d.status !== 'hidden'; });
+  const normal = active.filter(function(d) { return d.kind !== 'radar'; });
   const counts = {
-    all: active.length,
+    all: normal.length,
+    radar: active.length - normal.length,
     bin: active.filter(function(d) { return d.kind !== 'konvolut' && d.type === 'bin'; }).length,
     auction: active.filter(function(d) { return d.kind !== 'konvolut' && d.type === 'auction'; }).length,
     konvolut: active.filter(function(d) { return d.kind === 'konvolut'; }).length,
-    pickup: active.filter(function(d) { return d.pickup; }).length,
-    fav: active.filter(function(d) { return d.fav; }).length,
-    seller: active.filter(function(d) { return dealSellerCount(active, d) > 1; }).length,
+    pickup: normal.filter(function(d) { return d.pickup; }).length,
+    fav: normal.filter(function(d) { return d.fav; }).length,
+    seller: normal.filter(function(d) { return dealSellerCount(normal, d) > 1; }).length,
     hidden: all.length - active.length
   };
-  const labels = { all: 'Alle', fav: '★ Favoriten', bin: 'Sofortkauf', auction: 'Auktion', konvolut: 'Konvolut', pickup: 'Abholung', seller: 'Gleicher Verkäufer', hidden: 'Ausgeblendet' };
-  chips.innerHTML = Object.keys(labels).filter(function(k) { return ['hidden', 'pickup', 'seller', 'fav'].indexOf(k) === -1 || counts[k] || dealFilter === k; }).map(function(k) {
+  const labels = { all: 'Alle', radar: 'Ahnungslos', fav: '★ Favoriten', bin: 'Sofortkauf', auction: 'Auktion', konvolut: 'Konvolut', pickup: 'Abholung', seller: 'Gleicher Verkäufer', hidden: 'Ausgeblendet' };
+  chips.innerHTML = Object.keys(labels).filter(function(k) { return ['hidden', 'pickup', 'seller', 'fav'].indexOf(k) === -1 || counts[k] || dealFilter === k;
+  }).filter(function(k) { return k !== 'radar' || dealOpts().radar !== false; }).map(function(k) {
     return '<button class="deal-chip' + (dealFilter === k ? ' on' : '') + '" onclick="setDealFilter(\'' + k + '\')">' + labels[k] + ' <span>' + counts[k] + '</span></button>';
   }).join('');
 
   let rows;
   if (dealFilter === 'hidden') rows = all.filter(function(d) { return d.status === 'hidden'; });
   else rows = active.filter(function(d) {
+    if (dealFilter === 'radar') return d.kind === 'radar';
+    if (d.kind === 'radar') return false;
     if (dealFilter === 'bin') return d.kind !== 'konvolut' && d.type === 'bin';
     if (dealFilter === 'auction') return d.kind !== 'konvolut' && d.type === 'auction';
     if (dealFilter === 'konvolut') return d.kind === 'konvolut';
@@ -8261,21 +8274,68 @@ function renderDeals(err) {
   rows.sort(function(a, b) {
     if (dealFilter === 'seller' && a.seller !== b.seller) return String(a.seller).localeCompare(String(b.seller));
     if (dealSort === 'price') return (a.total || 0) - (b.total || 0);
+    if (dealFilter === 'radar' && Math.abs(dealTime(b) - dealTime(a)) < 3600000) return (b.radar || 0) - (a.radar || 0);
     return (dealTime(b) - dealTime(a)) || ((Date.parse(b.listedAt || '') || 0) - (Date.parse(a.listedAt || '') || 0));
   });
 
 
   if (err) { list.innerHTML = '<div class="deal-empty">Deals konnten nicht geladen werden (' + dealEsc(err.code || err.message || err) + ').<br>Firestore-Regeln für <b>users/{uid}/deals</b> prüfen.</div>'; return; }
   if (!dealOpts().enabled && !rows.length) { list.innerHTML = ''; return; }
+  const intro = dealFilter === 'radar' ? radarIntroHtml() : '';
   if (!rows.length) {
-    list.innerHTML = '<div class="deal-empty">' + (dealFilter === 'all' ? 'Gerade keine Schnäppchen. Der Scanner sucht weiter – neue Treffer erscheinen hier automatisch.' : 'Nichts in dieser Ansicht.') + '</div>';
+    list.innerHTML = intro + '<div class="deal-empty">' + (dealFilter === 'radar' ? 'Noch keine ahnungslosen Angebote. Das Radar durchsucht eBay reihum nach Dachbodenfunden, Tippfehlern und vagen Kisten.' : dealFilter === 'all' ? 'Gerade keine Schnäppchen. Der Scanner sucht weiter – neue Treffer erscheinen hier automatisch.' : 'Nichts in dieser Ansicht.') + '</div>';
     return;
   }
-  list.innerHTML = rows.map(dealCardHtml).join('');
+  list.innerHTML = intro + rows.map(dealCardHtml).join('');
   markDealsSeen(rows);
 }
 
+// ── Ahnungslos-Radar (v2.56) ──
+const RADAR_SELF = ['Dachbodenfund Nintendo', 'Gameboy Spiele Kiste', 'Nintento', 'Playstaion Spiele', 'alte Konsole Spiele Keller', 'Nachlass Videospiele'];
+function radarIntroHtml() {
+  return '<div class="radar-intro">Angebote von Leuten, die sich nicht auskennen: Dachbodenfunde, Tippfehler, falsche Kategorie, „keine Ahnung was das wert ist“. Die Zahl ist der Ahnungslos-Score (0–100). <b>Fotos immer selbst checken</b> – oft steht der Inhalt nur im Bild.</div>' +
+    '<div class="radar-links"><span class="dt" style="border:0;padding-left:0">Selbst suchen:</span>' + RADAR_SELF.map(function(q) {
+      return '<a href="https://www.kleinanzeigen.de/s-' + encodeURIComponent(q.toLowerCase().replace(/\s+/g, '-')) + '/k0" target="_blank" rel="noopener">KA: ' + dealEsc(q) + '</a>';
+    }).join('') + RADAR_SELF.slice(0, 3).map(function(q) {
+      return '<a href="https://www.vinted.de/catalog?order=newest_first&search_text=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">Vinted: ' + dealEsc(q) + '</a>';
+    }).join('') + '</div>';
+}
+function radarCardHtml(d) {
+  const cfg = platforms[d.platform] || { label: d.brand || 'Retro', color: '#888888' };
+  const id = dealEsc(d._id);
+  const hidden = d.status === 'hidden';
+  const ship = d.pickup && !d.shipping ? 'Abholung' : (d.shipKnown === false ? 'Versand ~5 €?' : (d.shipping ? 'inkl. ' + dealEur(d.shipping).replace(',00', '') + ' Versand' : 'versandfrei'));
+  const kind = d.type === 'auction' ? '⏱ noch ' + dealLeft(d.endsAt) + ' · ' + (d.bids || 0) + ' Gebote' : 'Sofortkauf';
+  const tags = (d.reasons || []).map(function(r) {
+    const neg = r.charAt(0) === '−';
+    return '<span class="dt ' + (neg ? 'dt-neg' : 'dt-src') + '">' + dealEsc(neg ? r.slice(2) : r) + '</span>';
+  });
+  if (d.pickup && d.city) tags.push('<span class="dt dt-pick">' + dealEsc(d.city) + '</span>');
+  if (d.sellerType === 'INDIVIDUAL') tags.push('<span class="dt dt-priv">Privat' + (d.sellerFb != null ? ' · ' + d.sellerFb : '') + '</span>');
+  const plat = d.platform !== 'Konsole/Parts' ? (cfg.label || d.platform) : (d.brand || 'Retro');
+  return '<div class="deal-card' + (d.status === 'new' ? ' is-new' : '') + '" id="deal-' + id + '">' +
+    '<a class="deal-img" href="' + dealEsc(d.url) + '" target="_blank" rel="noopener">' +
+      (d.img ? '<img loading="lazy" alt="" src="' + dealEsc(d.img) + '">' : '<span class="deal-noimg">?</span>') +
+      '<span class="deal-save radar' + (d.radar >= 75 ? ' hot' : '') + '" title="Ahnungslos-Score">' + (d.radar || 0) + '</span>' +
+    '</a>' +
+    '<div class="deal-body">' +
+      '<div class="deal-plat" style="color:' + platCol(cfg.color) + '">' + dealEsc(plat) + '</div>' +
+      '<a class="deal-game" href="' + dealEsc(d.url) + '" target="_blank" rel="noopener">' + dealEsc(d.game) + '</a>' +
+      '<div class="deal-title" style="-webkit-line-clamp:2">' + dealEsc(d.title) + '</div>' +
+      '<div class="deal-price"><b>' + dealEur(d.total) + '</b>' + (d.est ? '<s>erkannt ' + dealEsc(dealEur0(d.est)) + '</s>' : '') + '</div>' +
+      '<div class="deal-meta">' + dealEsc([kind, ship].join(' · ')) + '</div>' +
+      (tags.length ? '<div class="deal-tags">' + tags.join('') + '</div>' : '') +
+    '</div>' +
+    '<div class="deal-actions">' +
+      '<a class="deal-btn deal-btn-open" href="' + dealEsc(d.url) + '" target="_blank" rel="noopener">Bei eBay öffnen &#8599;</a>' +
+      (hidden ? '<button class="deal-btn" onclick="dealSetStatus(\'' + id + '\', \'seen\')">Einblenden</button>'
+              : '<button class="deal-btn deal-btn-ic" title="Ausblenden" aria-label="Ausblenden" onclick="dealSetStatus(\'' + id + '\', \'hidden\')">&#10005;</button>') +
+    '</div>' +
+  '</div>';
+}
+
 function dealCardHtml(d) {
+  if (d.kind === 'radar') return radarCardHtml(d);
   const cfg = platforms[d.platform] || { label: d.platform, color: '#888888' };
   const off = d.score ? Math.round((1 - d.score) * 100) : null;            // Ersparnis in %
   const isCart = ['Atari', 'NES', 'SNES', 'N64', 'Megadrive', 'Mastersystem', 'GB', 'GBC', 'GBA'].indexOf(d.platform) !== -1;
@@ -8415,6 +8475,11 @@ function renderDealSettings() {
     '<div class="deal-set-row"><span>Nur komplett mit OVP<small>aus = auch lose Module &amp; Discs</small></span><label class="switch"><input type="checkbox"' + (o.condition !== 'all' ? ' checked' : '') + ' onchange="setDealOpt(\'condition\', this.checked ? \'cib\' : \'all\')"><span></span></label></div>' +
     '<div class="deal-set-row"><span>NTSC / Japan ausblenden</span>' + sw('excludeNtsc') + '</div>' +
     '<div class="deal-set-row"><span>Konvolute durchsuchen</span>' + sw('konvolut') + '</div>' +
+    '<div class="deal-set-head">Ahnungslos-Radar</div>' +
+    '<div class="deal-set-row"><span>Radar aktiv<small>Dachbodenfunde, Tippfehler, falsche Kategorie – unabhängig von der Brauchen-Liste</small></span>' + sw('radar') + '</div>' +
+    '<div class="deal-set-row"><span>Bis Gesamtpreis</span>' + sel('radarMax', [30, 50, 80, 120, 200], function(v) { return v + ' €'; }) + '</div>' +
+    '<div class="deal-set-row"><span>Zeigen ab Score</span>' + sel('radarMin', [30, 45, 60, 75], function(v) { return v; }) + '</div>' +
+    '<div class="deal-set-row"><span>Push ab Score</span>' + sel('radarNotify', [60, 75, 90, 101], function(v) { return v > 100 ? 'nie' : v; }) + '</div>' +
     '<div class="deal-set-head">Abholung in der Nähe</div>' +
     '<div class="deal-set-row"><span>Deine PLZ<small>leer = Abholung nicht durchsuchen</small></span><input class="deal-input" style="width:90px;text-align:center" inputmode="numeric" maxlength="5" placeholder="z. B. 76131" value="' + dealEsc(o.zip || '') + '" onchange="var v=this.value.trim(); if(v && !/^\\d{5}$/.test(v)){showToast(\'Bitte 5-stellige PLZ\', true); return;} setDealOpt(\'zip\', v)"></div>' +
     '<div class="deal-set-row"><span>Umkreis</span>' + sel('pickupRadius', [10, 25, 50, 75, 100], function(v) { return v + ' km'; }) + '</div>' +

@@ -408,13 +408,18 @@ export const DEFAULT_OPTS = {
   zip: '',                 // PLZ für Abholung in der Nähe
   pickupRadius: 50,        // km
   pickupBonus: 0.15,       // Abholung: Grenze 15 Prozentpunkte großzügiger (kein Versand, wenig Konkurrenz)
-  businessMalus: 0.1       // gewerbliche Verkäufer: Grenze 10 Prozentpunkte strenger
+  businessMalus: 0.1,      // gewerbliche Verkäufer: Grenze 10 Prozentpunkte strenger
+  radar: true,             // Ahnungslos-Radar: Dachbodenfunde, Tippfehler, falsche Kategorie …
+  radarMax: 80,            // nur Angebote bis zu diesem Gesamtpreis
+  radarMin: 45,            // ab diesem Ahnungslos-Score anzeigen
+  radarNotify: 75          // Push ab diesem Score (101 = nie)
 };
 export function userOpts(dealScan) {
   const o = Object.assign({}, DEFAULT_OPTS, dealScan || {});
   if (o.condition !== 'all') o.condition = 'cib';
+  o.radar = o.radar !== false;
   o.zip = /^\d{5}$/.test(String(o.zip || '').trim()) ? String(o.zip).trim() : '';
-  ['threshold', 'minSave', 'notifyBelow', 'auctionHours', 'minSellerPct', 'minSellerFb', 'pickupRadius', 'pickupBonus', 'businessMalus'].forEach(k => {
+  ['threshold', 'minSave', 'notifyBelow', 'auctionHours', 'minSellerPct', 'minSellerFb', 'pickupRadius', 'pickupBonus', 'businessMalus', 'radarMax', 'radarMin', 'radarNotify'].forEach(k => {
     const v = Number(o[k]); o[k] = isFinite(v) ? v : DEFAULT_OPTS[k];
   });
   return o;

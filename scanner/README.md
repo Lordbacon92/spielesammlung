@@ -33,3 +33,13 @@ Läuft alle 30 Minuten als GitHub Action (`.github/workflows/deal-scanner.yml`),
 - Pro Lauf gehen 4 Abfragen an die Haben-Liste (ohne Konsolen & Teile), reihum. Ein Durchgang dauert so 3–4 Tage und startet jede Kalenderwoche neu.
 - Gespeichert wird je Spiel und Zustand (lose / komplett / sealed) das untere Drittel der passenden Sofortkauf-Gesamtpreise, ab 3 Angeboten: `users/{uid}/prices/{2026-W50}`.
 - Die App nutzt den jeweils neuesten Wert für den Sammlungswert und zeigt im Wertverlauf, welche Spiele teurer oder günstiger geworden sind.
+
+## Ahnungslos-Radar (seit v2.56)
+
+Unabhängig von der Brauchen-Liste: pro Lauf 6 Suchen (reihum, `scanner/radar.mjs`) nach Angeboten von Leuten, die sich nicht auskennen – Dachbodenfunde, Nachlässe, „keine Ahnung“, Tippfehler wie *Nintento* / *Playstaion* / *Gamboy*, falsch einsortierte Artikel, vage Kisten, Abholung in der Nähe (wenn PLZ gesetzt).
+
+- Jeder Treffer bekommt einen **Ahnungslos-Score** (0–100) mit Gründen. Abzüge für Sammler-Vokabular („rar“, „selten“, „CIB“) und Vielverkäufer, Händler fliegen raus.
+- Bekannte Titel im Text werden über `rarity-prices.json` erkannt und grob bewertet („erkannt ~60 €“); Titel deiner Brauchen-Liste geben Extrapunkte.
+- Für die besten 4 Kandidaten pro Lauf wird die Beschreibung geladen (Verkäufertyp + weitere Signale).
+- Gespeichert unter `users/{uid}/deals/r_…` (`kind: 'radar'`), in der App unter **Deals → Ahnungslos**. Einstellungen: Max-Preis, Mindest-Score, Push-Score.
+- Kleinanzeigen/Vinted haben keine offizielle Schnittstelle – dafür gibt es in der Radar-Ansicht direkte Such-Links.
