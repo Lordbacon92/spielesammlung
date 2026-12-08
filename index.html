@@ -1084,6 +1084,49 @@
   .zustand-badge.z-sealed { background: #8B5CF6; opacity: 1; }
   .zustand-badge:active   { filter: brightness(0.85); }
 
+  /* ── LISTEN-ANSICHTEN (v2.50) ── */
+  .gi-val, .gi-br, .gi-more { display: none; }
+  .gi-more { width: 44px; height: 44px; border: none; background: transparent; color: var(--text-dim); cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0; border-radius: var(--radius); }
+  .gi-more svg { width: 20px; height: 20px; fill: currentColor; }
+  .ctx-acts { display: none; }
+  html[data-list="clean"] .ctx-acts, html[data-list="grid"] .ctx-acts { display: block; }
+  #setList button { padding: 6px 9px; }
+  /* A · Groß */
+  html[data-list="big"] .game-item { display: flex; flex-wrap: wrap; position: relative; padding: 12px 12px 12px 84px; min-height: 100px; row-gap: 8px; column-gap: 8px; align-content: flex-start; font-size: 15px; }
+  html[data-list="big"] .game-item .cover-thumb { position: absolute; left: 12px; top: 12px; transform: none; width: 58px; height: 78px; }
+  html[data-list="big"] .game-item .game-name { flex: 1 1 100%; font-size: 18px; font-weight: 600; line-height: 1.2; }
+  html[data-list="big"] .zustand-badge { min-height: 30px; padding: 0 12px; font-size: 12px; }
+  html[data-list="big"] .qty-badge, html[data-list="big"] .ed-badge, html[data-list="big"] .paid-badge { font-size: 12px; padding: 5px 9px; }
+  html[data-list="big"] .gi-br { display: block; flex-basis: 100%; height: 0; }
+  html[data-list="big"] .scan-btn { flex: 1; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; opacity: 0.75; }
+  html[data-list="big"] .icon-btn { min-width: 36px; min-height: 36px; font-size: 15px; }
+  /* B · Aufgeräumt */
+  html[data-list="clean"] .game-item { display: flex; flex-wrap: wrap; position: relative; padding: 10px 112px 10px 70px; min-height: 80px; row-gap: 6px; column-gap: 8px; align-content: center; align-items: center; font-size: 15px; }
+  html[data-list="clean"] .game-item .cover-thumb { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 44px; height: 60px; }
+  html[data-list="clean"] .game-item .game-name { flex: 1 1 100%; font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html[data-list="clean"] .zustand-badge { min-height: 28px; padding: 0 10px; font-size: 12px; }
+  html[data-list="clean"] .paid-badge { border: none; padding: 0; font-size: 12px; }
+  html[data-list="clean"] .scan-btn, html[data-list="clean"] .game-actions, html[data-list="clean"] .note-indicator { display: none; }
+  html[data-list="clean"] .gi-val { display: block; position: absolute; right: 54px; top: 50%; transform: translateY(-50%); font-family: var(--font-head); font-weight: 700; font-size: 20px; color: var(--value); white-space: nowrap; }
+  html[data-list="clean"] .gi-more { display: inline-flex; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+  html[data-list="clean"] .move-btn { position: absolute; right: 54px; top: 50%; transform: translateY(-50%); min-width: 40px; min-height: 40px; }
+  /* C · Kacheln */
+  html[data-list="grid"] .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  html[data-list="grid"] .swipe-actions, html[data-list="grid"] .note-panel { display: none; }
+  html[data-list="grid"] .game-item-wrap { --rc: var(--border); }
+  html[data-list="grid"] .game-item-wrap.rarity-rare { --rc: #E8483A; } html[data-list="grid"] .game-item-wrap.rarity-medium { --rc: #D4921A; }
+  html[data-list="grid"] .game-item-wrap.rarity-common { --rc: #2ECC71; } html[data-list="grid"] .game-item-wrap.loaned { --rc: #5B8DEF; }
+  html[data-list="grid"] .game-item-wrap .game-item { display: flex; flex-direction: column; align-items: stretch; gap: 4px; position: relative; padding: 0 0 10px; height: 100%; box-sizing: border-box; border-left: 0 !important; border-right: 0 !important; border-bottom: 4px solid var(--rc); border-radius: 8px; overflow: hidden; transform: none !important; }
+  html[data-list="grid"] .game-item .cover-thumb { position: static; transform: none; width: 100%; height: 150px; border-radius: 0; box-shadow: none; }
+  html[data-list="grid"] .game-item .cover-thumb.fallback img { object-fit: contain; padding: 24px; box-sizing: border-box; }
+  html[data-list="grid"] .game-item .game-name { font-size: 16px; font-weight: 600; line-height: 1.2; padding: 6px 10px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto; }
+  html[data-list="grid"] .zustand-badge { position: absolute; top: 8px; left: 8px; min-height: 28px; padding: 0 10px; font-size: 11px; z-index: 2; }
+  html[data-list="grid"] .qty-badge, html[data-list="grid"] .ed-badge, html[data-list="grid"] .paid-badge { align-self: flex-start; margin: 0 10px; font-size: 11px; }
+  html[data-list="grid"] .scan-btn, html[data-list="grid"] .game-actions, html[data-list="grid"] .note-indicator { display: none; }
+  html[data-list="grid"] .gi-val { display: block; margin: 0 10px; font-family: var(--font-head); font-weight: 700; font-size: 18px; color: var(--value); }
+  html[data-list="grid"] .gi-more { display: inline-flex; position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.55); color: #fff; z-index: 2; }
+  html[data-list="grid"] .move-btn { position: absolute; top: 6px; right: 54px; background: rgba(0,0,0,0.55); min-width: 40px; min-height: 40px; z-index: 2; }
+
   /* ── LIEFERUMFANG-PICKER & KAUFPREIS (v2.39) ── */
   button.zustand-badge { border: none; font-family: var(--font-mono); min-height: 22px; padding: 3px 8px; opacity: 1; }
   .zp-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2285,6 +2328,10 @@
       <span class="settings-label">Farben</span>
       <div class="seg"><button id="setPalOrange" onclick="setPalette('orange')">Orange</button><button id="setPalPurple" onclick="setPalette('purple')">Purple</button></div>
     </div>
+    <div class="settings-row" style="flex-wrap:wrap">
+      <span class="settings-label">Liste</span>
+      <div class="seg" id="setList"><button data-v="std" onclick="setListStyle('std')">Standard</button><button data-v="big" onclick="setListStyle('big')">Groß</button><button data-v="clean" onclick="setListStyle('clean')">Aufgeräumt</button><button data-v="grid" onclick="setListStyle('grid')">Kacheln</button></div>
+    </div>
     <div class="settings-row">
       <span class="settings-label">Animationen</span>
       <label class="switch"><input type="checkbox" id="setAnims" onchange="setPref('anims', this.checked)"><span></span></label>
@@ -2313,6 +2360,13 @@
 
 <div id="rarityContextMenu">
   <div class="ctx-menu-title" id="ctxMenuTitle">...</div>
+  <div class="ctx-acts" id="ctxActs">
+    <button class="ctx-menu-item" onclick="event.stopPropagation();ctxEbay('auction')">eBay: Auktionen ↗</button>
+    <button class="ctx-menu-item" onclick="event.stopPropagation();ctxEbay('bin')">eBay: Sofortkauf ↗</button>
+    <button class="ctx-menu-item" onclick="event.stopPropagation();ctxEdit()">Bearbeiten</button>
+    <button class="ctx-menu-item" style="color:var(--accent)" onclick="event.stopPropagation();ctxDelete()">Löschen</button>
+    <div class="ctx-separator"></div>
+  </div>
   <button class="ctx-menu-item ctx-rare"   onclick="ctxSetRarity('rare')">  <span class="ctx-dot"></span> Selten</button>
   <button class="ctx-menu-item ctx-medium" onclick="ctxSetRarity('medium')"><span class="ctx-dot"></span> Medium</button>
   <button class="ctx-menu-item ctx-common" onclick="ctxSetRarity('common')"><span class="ctx-dot"></span> H&#228;ufig</button>
@@ -3123,6 +3177,17 @@ function pickCz(cz) {
   saveZustandFields({ zustand: 'cib', cz: cz }, 'CIB · ' + CZ[cz].l);
   closeZustandPicker();
 }
+function ctxEbay(kind) {
+  if (ctxIndex === null) return;
+  const name = getTabData()[currentPlatform][ctxIndex];
+  const cfg = platforms[currentPlatform] || { label: currentPlatform };
+  const term = (cfg.ebay !== undefined ? cfg.ebay : cfg.label);
+  const q = encodeURIComponent(name + (term ? ' ' + term : ''));
+  closeRarityMenu();
+  window.open('https://www.ebay.de/sch/i.html?_nkw=' + q + (kind === 'auction' ? '&LH_Auction=1&_sop=1' : '&LH_BIN=1'), '_blank', 'noopener');
+}
+function ctxEdit() { if (ctxIndex === null) return; const i = ctxIndex; closeRarityMenu(); startEdit(i); }
+function ctxDelete() { if (ctxIndex === null) return; const i = ctxIndex; closeRarityMenu(); deleteGame(i); }
 function ctxPlaytime() {
   if (ctxIndex === null) return;
   const name = getTabData()[currentPlatform][ctxIndex];
@@ -3311,6 +3376,8 @@ function gameItemHtml(name, index, cfg) {
       zustandBadgeHtml +
       '<span class="note-indicator" id="note-ind-' + index + '" style="' + noteIndStyle + '" title="Notiz vorhanden"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>' +
       wishBtn +
+      (currentTab === 'haben' ? '<span class="gi-val">~' + fmtEuro(estimateGamePrice(name, currentPlatform) * qtyOf(currentPlatform, name)) + '</span>' : '') +
+      '<span class="gi-br"></span>' +
       '<a class="scan-btn" href="' + auctionUrl + '" target="_blank" title="Laufende Auktionen">Auktion</a>' +
       '<a class="scan-btn sofort-btn" href="' + binUrl + '" target="_blank" title="Sofortkauf">Sofortkauf</a>' +
       moveBtn +
@@ -3318,6 +3385,7 @@ function gameItemHtml(name, index, cfg) {
         '<button class="icon-btn" title="Bearbeiten" onclick="startEdit(' + index + ')">&#9999;&#65039;</button>' +
         '<button class="icon-btn del" title="Loeschen" onclick="deleteGame(' + index + ')">&#10005;</button>' +
       '</span>' +
+      '<button type="button" class="gi-more" aria-label="Mehr Aktionen" onclick="event.stopPropagation();openRarityMenu(event,' + index + ')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>' +
     '</div>';
 
   const notePanelHtml =
@@ -3790,6 +3858,15 @@ function toggleTheme() {
   if (localStorage.getItem('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
   try { if (localStorage.getItem('palette') === 'purple') document.documentElement.setAttribute('data-palette', 'purple'); } catch(e) {}
 })();
+// Listen-Ansicht (v2.50)
+(function() { try { const v = localStorage.getItem('listStyle'); if (v && v !== 'std') document.documentElement.setAttribute('data-list', v); } catch(e) {} })();
+function listStyle() { return document.documentElement.getAttribute('data-list') || 'std'; }
+function setListStyle(v) {
+  if (v === 'std') document.documentElement.removeAttribute('data-list'); else document.documentElement.setAttribute('data-list', v);
+  try { localStorage.setItem('listStyle', v); } catch(e) {}
+  syncSettingsUI();
+  try { if (currentPlatform) renderGames(); } catch(e) {}
+}
 // Farbschema (v2.38): Orange (Standard) oder Purple
 function setPalette(p) {
   if (p === 'purple') document.documentElement.setAttribute('data-palette', 'purple');
@@ -3813,6 +3890,7 @@ function syncSettingsUI() {
   const po = document.getElementById('setPalOrange'), pp = document.getElementById('setPalPurple');
   if (po) po.classList.toggle('on', !purple);
   if (pp) pp.classList.toggle('on', purple);
+  document.querySelectorAll('#setList button').forEach(function(b) { b.classList.toggle('on', b.dataset.v === listStyle()); });
   const stg = document.getElementById('setStorage');
   if (stg) { const b = docBytes(); stg.textContent = b ? Math.round(b / 1024) + ' KB von 1.024 KB (' + Math.round(b / DOC_LIMIT * 100) + ' %)' : '–'; stg.style.color = b > DOC_LIMIT * 0.8 ? 'var(--accent)' : 'var(--text-dim)'; }
   const a = document.getElementById('setAnims'), so = document.getElementById('setSounds');
@@ -5734,7 +5812,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.49</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.50</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6258,7 +6336,7 @@ function knownCover(platform, name) {
 }
 
 // Kleine, schnelle Vorschaubilder (~4 KB statt ~100 KB) über images.weserv.nl
-function thumbUrl(u) { return 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=96&h=128&fit=cover&output=webp&q=70'; }
+function thumbUrl(u) { const g = listStyle() === 'grid', b = listStyle() !== 'std'; return 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + (g ? '&w=360&h=300' : b ? '&w=128&h=172' : '&w=96&h=128') + '&fit=cover&output=webp&q=70'; }
 function bigUrl(u)   { return 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=600&output=webp&q=80'; }
 
 // Ergebnis der Suche für neue Spiele in der Sammlung merken (alle Geräte)
@@ -6484,7 +6562,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.49',
+    appVersion: 'v2.50',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
