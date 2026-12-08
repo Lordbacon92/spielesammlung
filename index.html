@@ -3084,7 +3084,7 @@ function todayIso() { const d = new Date(); return d.getFullYear() + '-' + Strin
 function fmtPaid(v) { return (Math.round(v * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €'; }
 function paidOf(platform, name) {
   const m = metaOf(platform, name), v = parseFloat(m.paid);
-  return v > 0 ? { paid: v, at: m.paidAt || '' } : null;
+  return (m.paid !== undefined && m.paid !== null && m.paid !== '' && v >= 0) ? { paid: v, at: m.paidAt || '' } : null;
 }
 let pfKey = null;
 function openPaid(platform, name) {
@@ -3110,14 +3110,14 @@ function paidPreview() {
   if (!pfKey || !info) return;
   const est = estimateGamePrice(pfKey.name, pfKey.platform) * qtyOf(pfKey.platform, pfKey.name);
   const v = parseFloat(String(document.getElementById('pfPrice').value).replace(',', '.'));
-  if (!(v > 0)) { info.textContent = 'Geschätzter Wert: ~' + fmtEuro(est); return; }
+  if (!(v >= 0) || document.getElementById('pfPrice').value === '') { info.textContent = 'Geschätzter Wert: ~' + fmtEuro(est); return; }
   const d = est - v;
   info.innerHTML = 'Geschätzter Wert: ~' + fmtEuro(est) + ' · <span class="' + (d >= 0 ? 'sp-pos' : 'sp-neg') + '">' + (d >= 0 ? '+' : '−') + fmtPaid(Math.abs(d)) + '</span>';
 }
 async function savePaid() {
   if (!pfKey) return;
   const v = parseFloat(String(document.getElementById('pfPrice').value).replace(',', '.'));
-  if (!(v > 0)) { showToast('Bitte einen Preis eingeben', true); return; }
+  if (!(v >= 0) || document.getElementById('pfPrice').value === '') { showToast('Bitte einen Preis eingeben (0 = geschenkt)', true); return; }
   const at = document.getElementById('pfDate').value || todayIso();
   const k = pfKey; closePaid();
   try {
@@ -5553,7 +5553,7 @@ function renderLoans() {
   <div class="sheet-box" role="dialog" aria-label="Kaufpreis">
     <h3>Kaufpreis</h3>
     <p class="sheet-sub" id="pfGame"></p>
-    <div class="pf-row"><label for="pfPrice">Bezahlt inkl. Versand (€)</label><input id="pfPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 24,90" oninput="paidPreview()" onkeydown="if(event.key==='Enter')savePaid()"></div>
+    <div class="pf-row"><label for="pfPrice">Bezahlt inkl. Versand (€)</label><input id="pfPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 24,90 – 0 = geschenkt" oninput="paidPreview()" onkeydown="if(event.key==='Enter')savePaid()"></div>
     <div class="pf-row"><label for="pfDate">Gekauft am</label><input id="pfDate" type="date"></div>
     <div class="pf-info" id="pfInfo"></div>
     <div class="zp-actions">
@@ -5589,7 +5589,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.39</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.40</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6339,7 +6339,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.39',
+    appVersion: 'v2.40',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -6451,7 +6451,7 @@ function piecesOf(platform, games) {
   return (games || []).reduce(function(s, g) { return s + qtyOf(platform, g); }, 0);
 }
 function metaIsEmpty(m) {
-  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition && !m.link && !m.cz && !(parseFloat(m.paid) > 0);
+  return !m.rarity && !m.note && !m.zustand && !(parseInt(m.anzahl, 10) > 1) && !m.edition && !m.link && !m.cz && !(parseFloat(m.paid) >= 0);
 }
 function cleanMeta(m) {
   const out = {};
@@ -6477,7 +6477,7 @@ function gameMetaBadges(name, platform) {
   if (q > 1) h += '<span class="qty-badge" title="Anzahl">' + q + '×</span>';
   if (ed) h += '<span class="ed-badge" title="Edition">' + ed.replace(/</g, '&lt;') + '</span>';
   const pd = paidOf(platform, name);
-  if (pd && currentTab === 'haben') h += '<span class="paid-badge" title="Bezahlt (inkl. Versand)">' + fmtPaid(pd.paid) + '</span>';
+  if (pd && currentTab === 'haben') h += '<span class="paid-badge" title="Bezahlt (inkl. Versand)">' + (pd.paid ? fmtPaid(pd.paid) : 'geschenkt') + '</span>';
   return h;
 }
 
