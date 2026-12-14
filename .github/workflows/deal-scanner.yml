@@ -48,7 +48,7 @@ jobs:
             echo "── Runde $i/$ROUNDS · $(date -u +%H:%M) UTC"
             node scan.mjs || echo "::warning::Runde $i fehlgeschlagen"
             DEBUG_DEALS=""
-            if [ "$i" -lt "$ROUNDS" ]; then sleep 1800; fi
+            if [ "$i" -lt "$ROUNDS" ]; then node wait.mjs 1800 || sleep 1800; fi   # bricht bei „Wipe“ in der App früher ab
           done
       - name: Nächste Schleife starten
         if: ${{ always() && !inputs.single }}

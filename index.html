@@ -2037,6 +2037,10 @@
   .deal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .deal-head .deal-status-line { margin: 0; align-items: center; }
   .deal-head .deal-dot { top: 0; }
+  .deal-head-btns { flex: none; display: flex; gap: 6px; }
+  .deal-wipe:active { border-color: var(--accent); color: var(--accent); }
+  .deal-status-line.wiping .deal-dot { background: var(--purple); animation: dealPulse 1.2s ease-in-out infinite; }
+  @keyframes dealPulse { 50% { opacity: 0.3; } }
   .deal-gear { flex: none; background: none; border: 1.5px solid var(--border); color: var(--text); border-radius: 16px; padding: 5px 11px; font: 600 12px var(--font-body); cursor: pointer; }
   .deal-cond { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
   .deal-flex { flex: 1; }
@@ -2276,7 +2280,7 @@
 
 <div class="deals-box" id="dealsBox" style="display:none">
   <div class="check-section">
-    <div class="deal-head"><div id="dealStatus"></div><button class="deal-gear" onclick="dealOpenSettings()" title="Einstellungen">&#9881;&#xFE0E; Filter</button></div>
+    <div class="deal-head"><div id="dealStatus"></div><div class="deal-head-btns"><button class="deal-gear deal-wipe" onclick="dealWipe()" title="Alle gefundenen Angebote löschen und neu suchen">&#8635;&#xFE0E; Wipe</button><button class="deal-gear" onclick="dealOpenSettings()" title="Einstellungen">&#9881;&#xFE0E; Filter</button></div></div>
     <div class="deal-cond" id="dealCond"></div>
     <div class="deal-chips" id="dealChips"></div>
     <div class="deal-sort" id="dealSort" style="display:none"></div>
@@ -6053,7 +6057,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.56</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.57</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6803,7 +6807,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.56',
+    appVersion: 'v2.57',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -8205,11 +8209,41 @@ function renderDealStatus() {
     el.innerHTML = '<div class="deal-hint">Scanner-Status kann nicht gelesen werden (' + dealEsc(dealStateErr.code || dealStateErr.message) + '). Die Firestore-Regeln erlauben den Zugriff auf <b>users/{uid}/dealMeta</b> und <b>/deals</b> noch nicht.</div>';
     return;
   }
+  if (dealRescanPending()) {
+    el.innerHTML = '<div class="deal-status-line wiping"><span class="deal-dot"></span><span>Neue Suche angefordert · startet in ca. 1 Min.</span></div>';
+    return;
+  }
   const last = Math.max((dealState && dealState.lastRun) || 0, us.lastRun || 0) || null;
   const stale = !last || Date.now() - last > 3 * 3600000;
   el.innerHTML = '<div class="deal-status-line' + (stale ? ' stale' : '') + '">' +
     '<span class="deal-dot"></span><span>Scan ' + dealAgo(last) + ' · ' + dealProgress(watched) + '</span></div>' +
     (stale ? '<div class="deal-hint">' + (last ? 'Der Scanner hat länger nicht mehr gemeldet.' : 'Noch kein Scan gelaufen.') + ' Prüfe auf GitHub unter <b>Actions → Deal-Scanner</b>, ob der Lauf grün ist.</div>' : '');
+}
+
+// ── Wipe (v2.57): alle gefundenen Angebote löschen, Scanner startet sofort neu von vorn ──
+function dealRescanPending() {
+  const r = Number(dealOpts().rescan) || 0;
+  return r > 0 && r > ((dealState && Number(dealState.rescanDone)) || 0) && Date.now() - r < 2 * 3600000;
+}
+function dealWipe() {
+  if (!currentUserDocRef) return;
+  if (!dealOpts().enabled) { showToast('Deal-Scanner ist aus', true); return; }
+  const ids = dealsList.filter(function(d) { return d.status !== 'hidden'; }).map(function(d) { return d._id; });
+  openModal('Alle ' + ids.length + ' gefundenen Angebote löschen und komplett neu suchen? Ausgeblendete bleiben ausgeblendet.', async function() {
+    try {
+      for (let i = 0; i < ids.length; i += 400) {
+        const b = firebase.firestore().batch();
+        ids.slice(i, i + 400).forEach(function(id) { b.delete(currentUserDocRef.collection('deals').doc(id)); });
+        await b.commit();
+      }
+      const now = Date.now();
+      currentUserData.dealScan = Object.assign({}, currentUserData.dealScan || {}, { rescan: now });
+      await currentUserDocRef.update({ 'dealScan.rescan': now });
+      dealFilter = 'all';
+      showToast(ids.length + ' Angebote gelöscht – neue Suche startet');
+      renderDeals();
+    } catch(e) { showToast('Wipe fehlgeschlagen: ' + e.message, true); }
+  }, 'Wipe');
 }
 
 function setDealFilter(f) { dealFilter = f; renderDeals(); }

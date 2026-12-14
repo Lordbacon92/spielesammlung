@@ -43,3 +43,7 @@ Unabhängig von der Brauchen-Liste: pro Lauf 6 Suchen (reihum, `scanner/radar.mj
 - Für die besten 4 Kandidaten pro Lauf wird die Beschreibung geladen (Verkäufertyp + weitere Signale).
 - Gespeichert unter `users/{uid}/deals/r_…` (`kind: 'radar'`), in der App unter **Deals → Ahnungslos**. Einstellungen: Max-Preis, Mindest-Score, Push-Score.
 - Kleinanzeigen/Vinted haben keine offizielle Schnittstelle – dafür gibt es in der Radar-Ansicht direkte Such-Links.
+
+## Wipe (seit v2.57)
+
+Button **Wipe** oben im Deals-Tab: löscht alle gefundenen Angebote (Ausgeblendete bleiben, damit sie nicht wiederkommen) und setzt `dealScan.rescan`. Die laufende Schleife prüft in der Pause jede Minute darauf (`scanner/wait.mjs`) und startet sofort eine neue Runde – die Brauchen-Liste wird dann von vorn durchsucht. Für diese Runde gibt es keine Push-Nachrichten.

@@ -126,6 +126,15 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
   }
   const tasks = buildTasks(brauchen, opts, { aliases, typoKeys });
   const existing = await store.listDeals();            // Map dealId → doc
+  // „Wipe“ in der App: alles außer Ausgeblendetem neu bewerten, Liste von vorn durchsuchen
+  const rescan = Number(ds.rescan) || 0;
+  const isRescan = rescan > (Number(state.rescanDone) || 0);
+  const wiped = [];
+  if (isRescan) {
+    for (const [id, d] of existing) if (d.status !== 'hidden') { existing.delete(id); wiped.push(id); }
+    state.cursor = 0; state.radarCursor = 0;
+    log('  Wipe angefordert – Neustart von vorn (' + wiped.length + ' Reste entfernt)');
+  }
   // Aus „Ausblenden mit Grund“ lernen
   const learnedUpd = [];
   for (const [id, d] of existing) {
@@ -144,7 +153,7 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
   const found = new Map();                             // dealId → deal (dieser Lauf)
   const seen = new Set();
   let used = 0, done = 0, cursor = state.cursor % Math.max(1, tasks.length);
-  const stats = { tasks: 0, items: 0, matched: 0, deals: 0, errors: 0 };
+  const stats = { tasks: 0, items: 0, matched: 0, deals: 0, errors: 0, rescan: isRescan };
 
   // Ø der Auktionen (bei ≥ 5 Werten ohne höchsten und niedrigsten)
   function aucRef(k) {
@@ -422,6 +431,7 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
     const ended = old.endsAt && Date.parse(old.endsAt) < now - 3600000;
     if (ended || now - (old.lastSeen || 0) > DEAL_TTL) deletes.push(id);
   }
+  for (const id of wiped) if (!found.has(id)) deletes.push(id);
   for (const id of learnedUpd) if (!found.has(id) && !deletes.includes(id)) upserts.push([id, { learned: true }, false]);
   stats.deals = found.size;
   await store.writeDeals(upserts, deletes);
@@ -432,10 +442,11 @@ export async function scanUser({ userDoc, store, ebay, budget, now = Date.now(),
     refFor(pg.slice(0, j), pg.slice(j + 2), cls);
   }
   for (const k of Object.keys(auc)) { auc[k] = auc[k].filter(x => now - x.at < AUC_MAX_AGE); if (!auc[k].length) delete auc[k]; }
-  await store.setState({ cursor, radarCursor, refs, binRefs, auc, badItems, learn, refVersion: 3, priceWeek: week, priceCursor, lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
+  await store.setState({ cursor, radarCursor, refs, binRefs, auc, badItems, learn, refVersion: 3, priceWeek: week, priceCursor, rescanDone: isRescan ? rescan : (Number(state.rescanDone) || 0), lastRun: now, lastStats: Object.assign({ calls: used, total: tasks.length, newDeals: fresh.length }, stats) });
 
   // ── Push ──
-  const notify = fresh.filter(d => d.kind === 'radar' ? d.radar >= opts.radarNotify : (d.score <= opts.notifyBelow || (d.target && d.total <= d.target)))
+  // Nach einem Wipe keine Push-Flut für schon bekannte Angebote
+  const notify = isRescan ? [] : fresh.filter(d => d.kind === 'radar' ? d.radar >= opts.radarNotify : (d.score <= opts.notifyBelow || (d.target && d.total <= d.target)))
     .sort((a, b) => (a.kind === 'radar' ? 1 - a.radar / 100 : a.score) - (b.kind === 'radar' ? 1 - b.radar / 100 : b.score));
   return { stats, used, fresh, notify, opts };
 }
