@@ -1,30 +1,35 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-app="COUCH">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>COUCH – Multiplayer-Spiele finden</title>
 <meta name="description" content="Das passende Spiel für eure Runde finden, auslosen und Punkte zählen.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1D4A5A">
+<meta name="theme-color" content="#F2EDE4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.1">
+<link rel="stylesheet" href="retro.css?v=1.2">
+<link rel="stylesheet" href="style.css?v=1.2">
 <script>
-try { var t = localStorage.getItem('theme'); if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch (e) {}
+try { var h = document.documentElement; if (localStorage.getItem('theme') === 'dark') h.dataset.theme = 'dark'; if (localStorage.getItem('palette') === 'purple') h.dataset.palette = 'purple'; if (localStorage.getItem('pref_anims') === 'off') h.classList.add('no-anim'); } catch (e) {}
 </script>
 </head>
 <body>
-<div id="app"><div class="start-load">COUCH wird aufgebaut …</div></div>
+<div id="lader" aria-hidden="true"><div class="lo-floor"></div><div class="lo-stars"><i style="left:12%;top:14%"></i><i style="left:78%;top:9%;animation-delay:.7s"></i><i style="left:34%;top:26%;animation-delay:1.3s"></i><i style="left:88%;top:31%;animation-delay:.4s"></i><i style="left:6%;top:38%;animation-delay:1.9s"></i><i style="left:62%;top:19%;animation-delay:2.4s"></i><i style="left:47%;top:7%;animation-delay:1.1s"></i></div><div class="lo-crt"><video muted playsinline preload="auto" src="../Ladebildschirm.mp4"></video><span class="lo-scan"></span><span class="lo-glare"></span></div><div class="lo-ui"><div class="lo-text">LADEN<i></i></div><div class="lo-bar"><i></i></div><div class="lo-row"><span></span><span>0 %</span></div></div></div>
+<div class="pixel" aria-hidden="true"><svg style="top:8%;left:5%;width:80px" viewBox="0 0 32 32" fill="currentColor"><rect x="4" y="10" width="24" height="14" rx="4"/><rect x="6" y="13" width="3" height="1"/><rect x="7" y="12" width="1" height="3"/><rect x="22" y="12" width="2" height="2"/><rect x="25" y="13" width="2" height="2"/></svg><svg style="top:18%;right:6%;width:56px" viewBox="0 0 32 32" fill="currentColor"><rect x="7" y="6" width="18" height="22" rx="2"/><rect x="9" y="8" width="14" height="8"/><rect x="10" y="20" width="3" height="4" opacity=".4"/><rect x="15" y="20" width="3" height="4" opacity=".4"/><rect x="20" y="20" width="3" height="4" opacity=".4"/></svg><svg style="top:52%;left:2%;width:38px" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="0" width="2" height="4"/><rect x="7" y="12" width="2" height="4"/><rect x="0" y="7" width="4" height="2"/><rect x="12" y="7" width="4" height="2"/><rect x="2" y="2" width="2" height="2"/><rect x="12" y="2" width="2" height="2"/><rect x="2" y="12" width="2" height="2"/><rect x="12" y="12" width="2" height="2"/></svg><svg style="top:68%;right:3%;width:44px;color:var(--haupt)" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="0" width="8" height="2"/><rect x="2" y="2" width="12" height="2"/><rect x="0" y="4" width="16" height="8"/><rect x="2" y="12" width="12" height="2"/><rect x="4" y="14" width="8" height="2"/></svg><svg style="top:36%;right:2%;width:34px;color:var(--blau)" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="0" width="8" height="2"/><rect x="2" y="2" width="2" height="2"/><rect x="12" y="2" width="2" height="2"/><rect x="0" y="4" width="16" height="2"/><rect x="2" y="6" width="12" height="2"/><rect x="4" y="8" width="8" height="2"/><rect x="6" y="10" width="4" height="2"/><rect x="7" y="12" width="2" height="2"/></svg><svg style="top:82%;left:7%;width:50px" viewBox="0 0 32 20" fill="currentColor"><rect x="4" y="4" width="24" height="12" rx="3"/><rect x="6" y="8" width="2" height="1"/><rect x="7" y="7" width="1" height="3"/><rect x="20" y="7" width="2" height="2"/><rect x="23" y="8" width="2" height="2"/></svg></div>
+<nav class="app-wechsel" aria-label="Deine Apps"><a href="../">COLLECT</a><a aria-current="page">COUCH</a><a href="../clue/">CLUE</a></nav>
+<div id="app"></div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="gross" class="gross" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="retro.js?v=1.2"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="daten.js?v=1.1"></script>
-<script src="app.js?v=1.1"></script>
+<script src="daten.js?v=1.2"></script>
+<script src="app.js?v=1.2"></script>
 </body>
 </html>

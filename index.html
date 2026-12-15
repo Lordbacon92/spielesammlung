@@ -889,6 +889,14 @@
     border-radius: 20px; padding: 6px 14px 6px 10px; font-family: var(--font-body);
     font-size: 12px; font-weight: 600; color: var(--text-dim); box-shadow: var(--shadow);
   }
+  /* App-Wechsel: in COLLECT, COUCH und CLUE an derselben Stelle (v2.60) */
+  .app-wechsel { position: fixed; z-index: 1000; top: 16px; right: 16px; display: flex; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .app-wechsel a { font: 700 13px/33px var(--font-head); letter-spacing: 0.8px; padding: 0 9px; color: var(--text-dim); text-decoration: none; }
+  .app-wechsel a + a { border-left: 1.5px solid var(--border); }
+  .app-wechsel a:hover { color: var(--text); }
+  .app-wechsel a[aria-current] { background: var(--text); color: var(--bg); }
+  .user-badge-name { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 385px) { .user-badge { gap: 5px; padding: 6px 9px 6px 9px; } .user-badge-logout { padding-left: 2px; letter-spacing: 0; } .user-badge-name { max-width: 70px; } }
   .user-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
   .user-badge-name { color: var(--text); }
   .user-badge-logout {
@@ -2157,7 +2165,8 @@
 <input type="color" id="platColorInput" style="display:none" onchange="handlePlatColorChange(event)">
 
 <!-- Theme Toggle -->
-<div style="position:fixed;top:16px;right:16px;z-index:1000;display:flex;gap:8px;align-items:center">
+<nav class="app-wechsel" aria-label="Deine Apps"><a aria-current="page">COLLECT</a><a href="couch/">COUCH</a><a href="clue/">CLUE</a></nav>
+<div style="position:fixed;top:60px;right:16px;z-index:1000;display:flex;gap:8px;align-items:center">
   <button class="theme-toggle" style="position:static" onclick="openShare()" title="Teilen oder als PDF exportieren"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg> Teilen</button>
   <button class="theme-toggle settings-btn" style="position:static" onclick="openSettings()" title="Einstellungen" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div>
@@ -6057,7 +6066,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.59</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.60</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6807,7 +6816,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.59',
+    appVersion: 'v2.60',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,

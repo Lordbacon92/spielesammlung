@@ -1,6 +1,6 @@
 // CLUE – Lösungen, Cheats und Notizen. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.4';
+const VERSION = 'v1.5';
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
 let spiel = null, tab = '', suche = '', suchSpiel = '', filterP = '', mehr = 30, ziel = '';
 firebase.initializeApp({
@@ -57,7 +57,7 @@ function loeschen(id) { delete D[id]; sammlung().doc(id).delete().catch(fehler);
 // ── Cover ──
 function cover(g) { const k = key(g), o = EIGENE[k]; const u = o !== undefined ? (o === 'none' ? '' : o) : COVERS[k]; return /^https?:\/\//.test(u || '') ? u : ''; }
 const klein = (u, w) => 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=' + (w || 260) + '&h=' + (w || 260) + '&fit=inside&output=webp&q=78';
-const huelle = g => { const u = cover(g); return '<span class="huelle">' + (u ? '<img loading="lazy" alt="" data-n="' + e(g.n) + '" src="' + e(klein(u)) + '">' : '<span class="ohne">' + e(g.n) + '</span>') + '</span>'; };
+const huelle = g => { const u = cover(g); return '<span class="huelle"' + Retro.pf(g.p) + '>' + (u ? '<img loading="lazy" alt="" data-n="' + e(g.n) + '" src="' + e(klein(u)) + '">' : '<span class="ohne">' + e(g.n) + '</span>') + '</span>'; };
 document.addEventListener('error', ev => {
   const t = ev.target; if (t.tagName !== 'IMG') return;
   if (t.classList.contains('hinter')) t.remove();
@@ -82,7 +82,7 @@ function tasten(k, p) {
 let letzterFokus = null;
 function blatt(h) { const offen = !$('#sheet').hidden; if (!offen) letzterFokus = document.activeElement; $('#sheet').innerHTML = '<div role="dialog" aria-modal="true"' + (offen ? ' style="animation:none"' : '') + '>' + '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button>' + h + '</div>'; $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; }
 function zu() { $('#sheet').hidden = true; $('#gross').hidden = true; $('#sheet').innerHTML = $('#gross').innerHTML = ''; document.body.style.overflow = ''; if (letzterFokus && letzterFokus.isConnected) letzterFokus.focus({ preventScroll: true }); }
-function gross(t, u, inhalt) { letzterFokus = document.activeElement; $('#gross').innerHTML = '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button><h2>' + e(t) + '</h2>' + (u ? '<p>' + e(u) + '</p>' : '') + '<div class="mitte">' + inhalt + '</div>'; $('#gross').hidden = false; document.body.style.overflow = 'hidden'; }
+function gross(t, u, inhalt) { letzterFokus = document.activeElement; $('#gross').innerHTML = '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button><h2>' + e(t) + '</h2>' + (u ? '<p>' + e(u) + '</p>' : '') + '<div class="mitte">' + inhalt + '</div>'; $('#gross').hidden = false; Retro.roehre($('#gross .mitte')); document.body.style.overflow = 'hidden'; }
 let wach = null; async function wachBleiben(an) { try { if (an && !wach && navigator.wakeLock) { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => wach = null); } else if (!an && wach) await wach.release(); } catch (x) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && spiel) wachBleiben(true); });
 
@@ -104,8 +104,6 @@ async function fotoZeigen(id, t) { gross(t || 'Foto', '', '<p>Lädt …</p>'); t
 
 
 I.haken = IC('<path d="M5 12.5l4.500 4.500L19 7"/>');
-const TRUHE = '<svg class="truhe" viewBox="0 0 150 112" aria-hidden="true"><path class="schein" d="M28 58L4 2h142l-24 56z" fill="#FFD76A" opacity="0"/><g class="schatz" opacity="0"><circle cx="58" cy="52" r="9" fill="#F2B92F"/><circle cx="76" cy="47" r="10" fill="#FFD35C"/><circle cx="94" cy="52" r="9" fill="#F2B92F"/></g><path d="M22 56h106v46a5 5 0 0 1-5 5H27a5 5 0 0 1-5-5z" fill="#8A4F22"/><path d="M22 72h106M22 88h106" stroke="#6A3A17" stroke-width="3"/><path d="M32 56h11v51H32zM107 56h11v51h-11z" fill="#E0AE35"/><g class="deckel"><path d="M22 58V40c0-15 12-24 27-24h52c15 0 27 9 27 24v18z" fill="#A05E2A"/><path d="M24 42h102" stroke="#6A3A17" stroke-width="3"/><path d="M32 58V24c3-4 7-6 11-7v41zM107 58V17c4 1 8 3 11 7v34z" fill="#E0AE35"/><rect x="64" y="45" width="22" height="24" rx="4" fill="#F2C650"/><circle cx="75" cy="54" r="3.500" fill="#53300F"/><path d="M73.500 55h3l1 8h-5z" fill="#53300F"/></g></svg>';
-const FACKEL = '<svg class="fackel" viewBox="0 0 40 96" aria-hidden="true"><circle cx="20" cy="24" r="20" fill="#FFB23E" opacity=".16"/><path class="flamme" d="M20 2c8 9 12 16 12 23 0 8-5 13-12 13S8 33 8 25c0-5 3-8 5-12 1 3 3 5 4 5 2-4 1-10 3-16z" fill="#FF8A2B"/><path class="flamme" d="M20 16c4 5 6 9 6 13 0 5-3 8-6 8s-6-3-6-8c0-4 4-7 6-13z" fill="#FFE07A"/><path d="M9 38h22l-3 9H12z" fill="#C98F28"/><path d="M15 47h10l-2 40h-6z" fill="#6A4020"/><path d="M8 60h24v6H8z" fill="#2A2C28"/></svg>';
 
 // ── Spielhilfen den eigenen Spielen zuordnen ──
 const sauber = n => /mega ?man/i.test(n) ? n.trim() : n.replace(/\s+x\d+$/i, '').trim();
@@ -171,13 +169,11 @@ function startInhalt() {
   const umfang = g => teileVon(g).reduce((n, x) => n + JSON.stringify(x.t.l).length, 0), mit = HABEN.filter(g => hilfen(g).length || loesMeta(g)).sort((a, b) => umfang(b) - umfang(a)), pl = [...new Set(HABEN.map(g => g.p))], alle = HABEN.filter(g => !filterP || g.p === filterP);
   return (neu.length ? '<h2 class="ab">Weiterspielen</h2><div class="weiter">' + neu.map(x => kachel(x, fortschritt(x) || plat(x.p))).join('') + '</div>' : '') +
     (mit.length ? '<h2 class="ab">Mit ausführlicher Hilfe</h2><div class="weiter">' + mit.map(g => kachel(g)).join('') + '</div>' : '') +
-    '<h2 class="ab">Alle Spiele</h2><div class="leiste"><button class="chip" data-a="filter" data-v="" aria-pressed="' + !filterP + '">Alle</button>' + pl.map(p => '<button class="chip" data-a="filter" data-v="' + e(p) + '" aria-pressed="' + (filterP === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
+    '<h2 class="ab">Alle Spiele</h2><div class="leiste"><button class="chip" data-a="filter" data-v="" aria-pressed="' + !filterP + '">Alle</button>' + pl.map(p => '<button class="chip"' + Retro.pf(p) + ' data-a="filter" data-v="' + e(p) + '" aria-pressed="' + (filterP === p) + '">' + e(plat(p)) + '<small>' + HABEN.filter(g => g.p === p).length + '</small></button>').join('') + '</div>' +
     (alle.length ? '<div class="regal" style="margin-top:10px">' + alle.slice(0, mehr).map(g => kachel(g)).join('') + '</div>' : '<p class="leise">Deine Haben-Liste in COLLECT ist leer. Trag dort Spiele ein, dann stehen sie auch hier.</p>') + (alle.length > mehr ? '<button class="knopf" style="margin-top:16px" data-a="mehr">Weitere zeigen</button>' : '') +
-    '<p class="fussnote">CLUE ' + VERSION + '<br><button class="textknopf" data-a="abmelden">Abmelden (' + e(ich) + ')</button></p>';
+    '<p class="fussnote">CLUE ' + VERSION + '</p>';
 }
-const apps = '<nav class="apps" aria-label="Deine Apps"><a href="../">COLLECT</a><a href="../couch/">COUCH</a></nav>';
-const held = (t, u, feld) => '<div class="gewoelbe' + (suche ? ' offen' : '') + '"><div class="kopfzeile"><span class="logo">CLUE</span>' + (feld ? apps : '') + '</div><div class="szene">' + FACKEL + TRUHE + FACKEL + '</div><h1>' + t + '</h1>' + (u ? '<p>' + u + '</p>' : '') + (feld ? '<label class="suche">' + I.lupe + '<input id="suche" type="search" enterkeyhint="search" placeholder="Boss, Ort, Lied oder Spiel" autocomplete="off" aria-label="In allen Spielen suchen" value="' + e(suche) + '"></label>' : '') + '</div>';
-const startSeite = () => held('Wo hängst du fest?', '', true) + '<main class="inhalt" id="inhalt">' + startInhalt() + '</main>';
+const startSeite = () => '<div class="konto"><span>' + e(ich) + '</span><button data-a="abmelden">Logout</button></div>' + Retro.kopf + '<div class="such-kopf"><label class="suche">' + I.lupe + '<input id="suche" type="search" enterkeyhint="search" placeholder="Boss, Ort, Lied oder Spiel" autocomplete="off" aria-label="In allen Spielen suchen" value="' + e(suche) + '"></label></div><main class="inhalt" id="inhalt">' + startInhalt() + '</main>';
 function fortschritt(g) { const l = teileVon(g).find(x => x.t.art === 'loesung'); if (l && l.t.lose) return ''; if (!l) { const m = loesMeta(g); if (!m || !m.n) return ''; const n = akte(g).ok.filter(x => x.startsWith('q.0-')).length; return n ? n + ' von ' + m.n + ' geschafft' : ''; } const n = akte(g).ok.filter(x => x.startsWith(l.id + '-')).length; return n ? n + ' von ' + l.t.l.length + ' geschafft' : ''; }
 
 // ── Spielseite ──
@@ -238,7 +234,7 @@ async function holen(g, titel, regel) {
   if (!r) return nichtsGefunden(g, 'Zu „' + titel + '“ gibt es dort noch keine ausgearbeitete Lösung.');
   const teile = []; if (r.reiter) r.reiter.forEach((y, i) => teile.push({ id: 'q.' + (i ? i + 2 : 0), art: 'loesung', t: y[0], lang: 'en', geholt: 1, l: y[1], q: y[2], lose: y[0] === 'Durchgang' ? 0 : 1 })); else if (r.loesung.length) teile.push({ id: 'q.0', art: 'loesung', t: 'Lösung', lang: 'en', geholt: 1, l: r.loesung }); if (r.extra && r.extra.length) teile.push({ id: 'q.1', art: 'loesung', t: 'Extras', lang: 'en', geholt: 1, l: r.extra, lose: 1 });
   try { await loesSpeichern(g, { art: 'wiki', lang: 'en', spiel: r.spiel, quellen: r.urls || [r.url], wo: r.urls ? 'Wiki' : 'StrategyWiki', weg: r.weg || 0, luecken: r.luecken || 0, teile }); } catch (x) { console.warn(x); return nichtsGefunden(g, 'Diese Lösung ist zu groß zum Speichern.'); }
-  zu(); tab = teile[0].id; suchSpiel = ''; zeige(); scrollTo(0, 0); toast(r.fehler ? 'Gespeichert, ' + r.fehler + ' Seiten fehlen' : 'Lösung gespeichert');
+  zu(); tab = teile[0].id; suchSpiel = ''; zeige(); scrollTo(0, 0); Retro.roehre($('.kapitel')); toast(r.fehler ? 'Gespeichert, ' + r.fehler + ' Seiten fehlen' : 'Lösung gespeichert');
 }
 const holFehler = () => blatt('<h2>Keine Verbindung zu StrategyWiki</h2><p class="leise" style="margin:8px 0 12px">Prüf dein Netz. Auch ein Werbeblocker oder privates DNS kann die Seite sperren.</p><button class="knopf haupt" data-a="loesungSuchen">Noch mal versuchen</button><button class="knopf" data-a="claudeFragen">Auf Deutsch mit Claude</button>');
 const nichtsGefunden = (g, t) => blatt('<h2>Nichts Passendes gefunden</h2><p class="leise" style="margin:8px 0 12px">' + e(t) + '</p><button class="knopf haupt" data-a="claudeFragen">Auf Deutsch mit Claude</button><form data-f="holSuche"><label for="hq">Oder unter anderem Namen suchen, am besten englisch</label><input class="feld" id="hq" maxlength="80" autocomplete="off" value="' + e(Wiki.titel(g.n)) + '"><button class="knopf" style="margin-top:10px">Suchen</button></form>');
@@ -279,7 +275,7 @@ function netz(g) {
 function spielSeite(g) {
   const T = tabsFuer(g); if (!T.some(x => x[0] === tab)) tab = T[0][0] === 'notizen' ? 'netz' : T[0][0];
   const gibts = T.length > 2;
-  return '<div class="spielkopf"><button class="zurueck" data-a="zurueck">' + I.zurueck + 'Alle Spiele</button><div>' + huelle(g) + '<div><h1>' + e(g.n) + '</h1><p>' + e(plat(g.p)) + (fortschritt(g) ? '<br>' + fortschritt(g) : '') + '</p></div></div></div>' +
+  return '<button class="zurueck" data-a="zurueck">' + I.zurueck + 'Alle Spiele</button><div class="spielkopf"><div class="platte"' + Retro.pf(g.p) + '>' + huelle(g) + '<div><h1>' + e(g.n) + '</h1><p>' + e(plat(g.p)) + (fortschritt(g) ? '<br>' + fortschritt(g) : '') + '</p></div></div></div>' +
     '<div class="klebe">' + (gibts ? '<label class="suche">' + I.lupe + '<input id="suchSpiel" type="search" enterkeyhint="search" placeholder="In diesem Spiel suchen" autocomplete="off" aria-label="In diesem Spiel suchen" value="' + e(suchSpiel) + '"></label>' : '') + '<div class="leiste" id="tabs">' + T.map(x => '<button class="chip" data-a="tab" data-v="' + x[0] + '" aria-pressed="' + (tab === x[0] && !suchSpiel) + '">' + e(x[1]) + '</button>').join('') + '</div></div><main class="inhalt" id="inhalt">' + spielInhalt(g) + '</main>';
 }
 function spielInhalt(g) { if (woerter(suchSpiel).length) { const t = trefferListe(suchSpiel, g); return t ? '<div class="funde">' + t + '</div>' : '<p class="leise">Dazu steht in diesem Spiel nichts. Versuch ein einzelnes Wort.</p>'; } return teilInhalt(g, tab); }
@@ -312,7 +308,7 @@ const A = {
   zum(b) { oeffne(finde(b.dataset.k), b.dataset.t, b.dataset.i === '' ? null : b.dataset.i); },
   tab(b) { tab = b.dataset.v; suchSpiel = ''; zeige(); const k = $('.spielkopf').offsetHeight; if (scrollY > k) scrollTo(0, k); },
   filter(b) { const x = b.parentNode.scrollLeft; filterP = b.dataset.v; mehr = 30; $('#inhalt').innerHTML = startInhalt(); $('.leiste').scrollLeft = x; }, mehr() { mehr += 45; $('#inhalt').innerHTML = startInhalt(); },
-  haken(b) { const a = akte(spiel), i = b.dataset.id, y = scrollY, an = !a.ok.includes(i); a.ok = an ? a.ok.concat(i) : a.ok.filter(x => x !== i); a.at = Date.now(); sichern(akteId(spiel), a); zeige(); scrollTo(0, y); if (b.classList.contains('knopf') && an) { const n = document.querySelector('.kapitel[open]:not(.fertig)'); if (n) { const k = $('.klebe'); scrollTo({ top: n.getBoundingClientRect().top + scrollY - k.offsetHeight - 14, behavior: 'smooth' }); } } },
+  haken(b) { const a = akte(spiel), i = b.dataset.id, y = scrollY, an = !a.ok.includes(i); a.ok = an ? a.ok.concat(i) : a.ok.filter(x => x !== i); a.at = Date.now(); sichern(akteId(spiel), a); zeige(); scrollTo(0, y); if (an) { const z = document.querySelector('[data-id="' + i + '"]'); Retro.schacht(z && z.closest('.kapitel, .punkt')); } if (b.classList.contains('knopf') && an) { const n = document.querySelector('.kapitel[open]:not(.fertig)'); if (n) { const k = $('.klebe'); scrollTo({ top: n.getBoundingClientRect().top + scrollY - k.offsetHeight - 14, behavior: 'smooth' }); } } },
   cheatGross(b) { const x = cheatsFuer(spiel)[+b.dataset.i]; gross(x.w, x.wo, x.k ? tasten(x.k, spiel.p) : '<span class="tippen">' + e(x.t) + '</span>'); },
   liedGross(b) { const x = teileVon(spiel).find(y => y.id === b.dataset.t).t.l[+b.dataset.i]; if (x[1]) gross(x[0], x[2], tasten(x[1], spiel.p)); },
   standNeu() { fotoDaten = ''; blatt('<h2>Wo bist du gerade?</h2><form data-f="stand"><label for="st">Notiz</label><textarea class="feld" id="st" maxlength="1500" placeholder="Level 21, vor dem Höhleneingang. Erst noch Heiltränke kaufen."></textarea>' + fotoFeld('Foto vom Bildschirm') + '<button class="knopf haupt" style="margin-top:16px">Speichern</button></form>'); $('#st').focus(); },
@@ -342,13 +338,13 @@ document.addEventListener('click', ev => { if (ev.target.id === 'sheet') return 
 document.addEventListener('submit', ev => { ev.preventDefault(); const f = ev.target; if (Object.hasOwn(F, f.dataset.f)) F[f.dataset.f](f); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && (!$('#sheet').hidden || !$('#gross').hidden)) zu(); if (ev.key === 'Enter' && /^such/.test(ev.target.id)) ev.target.blur(); });
 document.addEventListener('input', ev => {
-  if (ev.target.id === 'suche') { alleLoesungen(); suche = ev.target.value; mehr = 30; $('.gewoelbe').classList.toggle('offen', !!suche.trim()); $('#inhalt').innerHTML = startInhalt(); }
+  if (ev.target.id === 'suche') { alleLoesungen(); suche = ev.target.value; mehr = 30; $('#inhalt').innerHTML = startInhalt(); }
   else if (ev.target.id === 'suchSpiel') { suchSpiel = ev.target.value; $('#inhalt').innerHTML = spielInhalt(spiel); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', !suchSpiel && b.dataset.v === tab)); const k = $('.spielkopf').offsetHeight; if (scrollY > k) scrollTo(0, k); }
 });
 document.addEventListener('change', async ev => { if (ev.target.id !== 'foto' || !ev.target.files[0]) return; $('#fotoText').textContent = 'Foto wird verkleinert …'; try { fotoDaten = await fotoLesen(ev.target.files[0]); const v = $('#vorschau'); if (v) { v.src = fotoDaten; v.hidden = false; $('#fotoText').textContent = 'Anderes Foto'; } } catch (x) { if ($('#fotoText')) $('#fotoText').textContent = 'Foto nicht lesbar, anderes wählen'; } });
 
 // ── Start ──
-function loginSeite() { $('#app').innerHTML = held('Wer bist du?', 'Melde dich mit deinem COLLECT-Konto an.', false) + '<form class="login" data-f="login"><label for="ln">Benutzername</label><input class="feld" id="ln" autocomplete="username" autocapitalize="none" required><label for="lp">Passwort</label><input class="feld" id="lp" type="password" autocomplete="current-password" required><p class="fehler" id="lf" role="alert"></p><button class="knopf haupt" style="margin-top:14px">Anmelden</button></form>'; }
+function loginSeite() { $('#app').innerHTML = Retro.kopf + '<form class="login" data-f="login"><h2>CLUE</h2><p>Melde dich mit deinem COLLECT-Konto an.</p><label for="ln">Benutzername</label><input class="feld" id="ln" autocomplete="username" autocapitalize="none" required><label for="lp">Passwort</label><input class="feld" id="lp" type="password" autocomplete="current-password" required><p class="fehler" id="lf" role="alert"></p><button class="knopf haupt" style="margin-top:14px">Anmelden</button></form>'; }
 let abo = [], wunschSpiel = new URLSearchParams(location.search).get('s');
 function nurWennRuhig() { const f = document.activeElement; if (f && /^such/.test(f.id)) return; const y = scrollY, auf = [...document.querySelectorAll('.kapitel')].map(k => k.open); zeige(); if (auf.length) document.querySelectorAll('.kapitel').forEach((k, i) => k.open = auf[i]); scrollTo(0, y); }
 function start(u) {

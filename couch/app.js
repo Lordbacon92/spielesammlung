@@ -1,6 +1,6 @@
 // COUCH v1.1 – Multiplayer-Spiele finden und den Zockerabend auswerten. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 firebase.initializeApp({
   apiKey: 'AIzaSyDOz7P4B5TpbhWTHraxx9T2bNYrGqPHwIs', authDomain: 'collect-spielesammlung.firebaseapp.com',
   projectId: 'collect-spielesammlung', storageBucket: 'collect-spielesammlung.firebasestorage.app',
@@ -18,7 +18,6 @@ const PLAT = {
 const FARBEN = ['#D8402B', '#2E6FC4', '#F0BE2E', '#2C9457', '#D66BA0', '#7B5CC0', '#3BB3B8', '#F4F1E8'];
 // Haar, Haut, Schnitt
 const LOOKS = [['#E5C05B', '#F0BE98', 'kurz'], ['#4A2E1D', '#EDB88F', 'kurz'], ['#1E1A1A', '#8A5535', 'kurz'], ['#7A4424', '#F0BE98', 'lang'], ['#1E1A1A', '#C98D62', 'lang'], ['#C3562A', '#F3C6A5', 'dutt'], ['#2B3A67', '#EDB88F', 'kappe'], ['#EDB88F', '#EDB88F', 'glatze']];
-const APPS = '<nav class="apps" aria-label="Deine Apps"><a href="../">COLLECT</a><a href="../clue/">CLUE</a></nav>';
 const MODUS = { vs: 'gegeneinander', koop: 'zusammen', reihum: 'abwechselnd' };
 
 const IC = (d, x) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (x || '') + '>' + d + '</svg>';
@@ -84,7 +83,7 @@ function besetzung(g) { const w = wissen(g); if (!w) return ''; if (w.m === 'rei
 // ── Cover ──
 function cover(g) { const k = key(g), o = EIGENE[k]; const u = o !== undefined ? (o === 'none' ? '' : o) : COVERS[k]; return /^https?:\/\//.test(u || '') ? u : ''; }
 const klein = (u, w) => 'https://images.weserv.nl/?url=' + encodeURIComponent(u) + '&w=' + (w || 260) + '&h=' + (w || 260) + '&fit=inside&output=webp&q=78';
-const huelle = g => { const u = cover(g); return '<span class="huelle">' + (u ? '<img loading="lazy" alt="" data-n="' + e(g.n) + '" src="' + e(klein(u)) + '">' : '<span class="ohne">' + e(g.n) + '</span>') + '</span>'; };
+const huelle = g => { const u = cover(g); return '<span class="huelle"' + Retro.pf(g.p) + '>' + (u ? '<img loading="lazy" alt="" data-n="' + e(g.n) + '" src="' + e(klein(u)) + '">' : '<span class="ohne">' + e(g.n) + '</span>') + '</span>'; };
 document.addEventListener('error', ev => {
   const t = ev.target; if (t.tagName !== 'IMG') return;
   if (t.classList.contains('hinter')) t.remove();
@@ -102,15 +101,13 @@ function figur(x, rund) {
     kappe: '<path d="M14 30c0 8 3 14 7 17h22c4-3 7-9 7-17z" fill="#4A2E1D"/><path d="M12 31C11 13 20 6 32 6s21 7 20 25c-12-3-28-3-40 0z" fill="' + haar + '"/><path d="M25 30c0-7 14-7 14 0z" fill="#4A2E1D"/>',
     glatze: '<path d="M13 27C12 12 21 6 32 6s20 6 19 21c-.6 9-4 17-8 20H21c-4-3-7.400-11-8-20z" fill="' + haut + '"/><path d="M22 14c3-3 7-4 10-4" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round" fill="none"/>'
   };
-  return '<svg viewBox="' + (rund ? '2 2 60 60' : '0 -3 64 81') + '" aria-hidden="true">' + (rund ? '<rect width="64" height="64" fill="#2E6A7D"/>' : '') +
+  return '<svg viewBox="' + (rund ? '2 2 60 60' : '0 -3 64 81') + '" aria-hidden="true">' + (rund ? '<rect width="64" height="64" style="fill:var(--sofa)"/>' : '') +
     '<path d="M24 42h16v18H24z" fill="' + haut + '"/><ellipse cx="12.500" cy="31" rx="4" ry="6" fill="' + haut + '"/><ellipse cx="51.500" cy="31" rx="4" ry="6" fill="' + haut + '"/>' +
     '<path d="M2 80c0-19 12-25 22-26 4 5 12 5 16 0 10 1 22 7 22 26z" fill="' + hemd + '"/>' + H[schnitt] + '</svg>';
 }
 const rund = x => '<span class="kopf">' + figur(x, true) + '</span>';
-const FREI = '<svg viewBox="0 -3 64 81" aria-hidden="true"><circle cx="32" cy="43" r="20" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-width="2.500" stroke-dasharray="5 5"/><path d="M32 34v18M23 43h18" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
+const FREI = '<svg viewBox="0 -3 64 81" aria-hidden="true"><circle cx="32" cy="43" r="20" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-width="2.500" stroke-dasharray="5 5"/><path d="M32 34v18M23 43h18" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
 const KRONE = '<svg class="krone" viewBox="0 0 28 18" aria-hidden="true"><path d="M2 16L1 4l7 5 6-8 6 8 7-5-1 12z" fill="#FFD24A" stroke="#8A5A00" stroke-width="1.500" stroke-linejoin="round"/></svg>';
-const LAMPE = '<svg class="lampe" viewBox="0 0 34 92" aria-hidden="true"><path d="M17 0v24" stroke="#10262E" stroke-width="2"/><rect x="11" y="22" width="12" height="5" fill="#241512"/><rect x="2" y="26" width="30" height="46" rx="14" fill="#D83A22"/><path d="M3 36h28M2 44h30M2 52h30M3 60h28" stroke="#A3230F" stroke-width="1.500"/><rect x="11" y="71" width="12" height="5" fill="#241512"/><path d="M17 76v12" stroke="#F0BE2E" stroke-width="3"/></svg>';
-const POSTER = '<svg class="poster" viewBox="0 0 38 52" aria-hidden="true"><rect width="38" height="52" fill="#F4F1E8"/><rect x="3" y="3" width="32" height="36" fill="#E39A2D"/><circle cx="19" cy="19" r="9" fill="#D8402B"/><path d="M3 39l9-13 7 8 6-10 10 15z" fill="#173C49"/><path d="M6 44h26M10 48h18" stroke="#173C49" stroke-width="2"/></svg>';
 
 function zimmer(bild, da, gast, krone) {
   let k = '', s = '';
@@ -123,7 +120,7 @@ function zimmer(bild, da, gast, krone) {
     const frei = da.length ? 1 : 3;
     for (let i = 0; i < frei; i++) { k += '<button class="platz neu" data-a="neuePerson" aria-label="Person dazusetzen">' + FREI + '</button>'; s += '<div class="schild">&nbsp;</div>'; }
   }
-  return '<div class="zimmer">' + LAMPE + POSTER + '<div class="kopfzeile"><span class="logo">COUCH</span>' + (gast ? '' : APPS) + '</div>' +
+  return '<div class="zimmer"><div class="lo-floor" aria-hidden="true"></div>' +
     '<div class="moebel"><div class="tv"><div class="bild" id="bild">' + bild + '</div></div><div class="fuss"></div></div>' +
     '<div class="sofa"><div class="koepfe">' + k + '</div><div class="lehne">' + s + '</div></div></div>';
 }
@@ -172,7 +169,7 @@ function abendSeite() {
   } else {
     const pl = [...new Set(HABEN.filter(wissen).map(g => g.p))];
     h += '<div class="block"><button class="knopf haupt" style="margin-bottom:18px" data-a="wuerfeln"' + (zahlP ? '' : ' disabled') + '>' + I.wuerfel + 'Spiel auslosen</button><p class="frage" style="margin-top:0">Wie viel Zeit habt ihr?</p><div class="wahl">' + [[10, 'Kurze Runde'], [20, 'Etwas länger'], [0, 'Egal']].map(x => '<button data-a="zeit" data-v="' + x[0] + '" aria-pressed="' + (wahl.min === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
-      '<p class="frage">Auf welcher Konsole?</p><div class="leiste"><button class="chip" data-a="konsole" data-v="" aria-pressed="' + !wahl.p + '">Alle</button>' + pl.map(p => '<button class="chip" data-a="konsole" data-v="' + e(p) + '" aria-pressed="' + (wahl.p === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
+      '<p class="frage">Auf welcher Konsole?</p><div class="leiste"><button class="chip" data-a="konsole" data-v="" aria-pressed="' + !wahl.p + '">Alle</button>' + pl.map(p => '<button class="chip"' + Retro.pf(p) + ' data-a="konsole" data-v="' + e(p) + '" aria-pressed="' + (wahl.p === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
       '<button class="schalter" role="switch" aria-checked="' + !!wahl.wechsel + '" data-a="wechsel"><span><b>Abwechseln ist okay</b><br><span class="leise mini">Aus: nur Spiele, bei denen alle gleichzeitig dran sind</span></span><i></i></button>' +
       (zahlP ? '' : '<p class="leise mini" style="margin-top:10px">Dazu passt kein Spiel. Nimm eine andere Konsole oder erlaube Abwechseln.</p>') +
       '<button class="textknopf" data-a="seite" data-v="spiele" style="width:100%">Lieber selbst aussuchen</button></div>';
@@ -191,14 +188,14 @@ function wuerfeln() {
   const frisch = alle.filter(g => !gespielt.has(key(g))), topf = frisch.length ? frisch : alle;
   // Erst die Konsole, dann das Spiel: so gewinnt nicht immer die größte Sammlung
   const pl = [...new Set(topf.map(g => g.p))], p = pl[Math.floor(Math.random() * pl.length)], dort = topf.filter(g => g.p === p), g = dort[Math.floor(Math.random() * dort.length)];
-  const fertig = () => { rollt = null; a.start = a.start || Date.now(); a.id = a.id || neuId(); a.jetzt = { p: g.p, n: g.n, mission: missionFuer(g) }; setzeAbend(a); if (seite === 'abend') { zeige(); } };
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fertig();
+  const fertig = () => { rollt = null; a.start = a.start || Date.now(); a.id = a.id || neuId(); a.jetzt = { p: g.p, n: g.n, mission: missionFuer(g) }; setzeAbend(a); if (seite === 'abend') { zeige(); Retro.roehre($('#bild')); } };
+  { const t = $('.zimmer'), o = t ? t.getBoundingClientRect().top + scrollY - 62 : 0; if (scrollY > o) scrollTo({ top: Math.max(0, o), behavior: 'smooth' }); }
+  if (Retro.aus()) return fertig();
   const u = cover(g); if (u) new Image().src = klein(u, 520);
   const b = $('#bild'); b.innerHTML = '<canvas width="80" height="60"></canvas>'; const c = b.firstChild, x = c.getContext('2d'); let n = 0; const proben = misch(topf).slice(0, 5);
   rollt = setInterval(() => {
     const d = x.createImageData(80, 60); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 235; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0);
-    if (n % 4 === 3 && proben[(n - 3) / 4]) { let t = b.querySelector('.titel'); if (!t) { t = document.createElement('div'); t.className = 'titel'; t.style.background = '#0C2B36'; b.append(t); } t.textContent = proben[(n - 3) / 4].n; }
+    if (n % 4 === 3 && proben[(n - 3) / 4]) { let t = b.querySelector('.titel'); if (!t) { t = document.createElement('div'); t.className = 'titel'; t.style.background = '#000'; b.append(t); } t.textContent = proben[(n - 3) / 4].n; }
     if (++n > 21) { clearInterval(rollt); fertig(); }
   }, 60);
 }
@@ -248,14 +245,14 @@ function regal() {
 }
 function filterFeld() {
   const pl = [...new Set(HABEN.filter(wissen).map(g => g.p))], n = anzahl();
-  const C = (k, v, t) => '<button class="chip" data-a="filtern" data-k="' + k + '" data-v="' + e(v) + '" aria-pressed="' + (String(filter[k]) === String(v)) + '">' + t + '</button>';
+  const C = (k, v, t) => '<button class="chip"' + (k === 'p' && v ? Retro.pf(v) : '') + ' data-a="filtern" data-k="' + k + '" data-v="' + e(v) + '" aria-pressed="' + (String(filter[k]) === String(v)) + '">' + t + '</button>';
   return '<div class="zaehler"><button data-a="weniger" aria-label="Eine Person weniger"' + (n <= 1 ? ' disabled' : '') + '>−</button><div class="reihe" role="status" aria-label="' + n + ' Personen">' + Array.from({ length: 8 }, (x, i) => '<span class="' + (i < n ? 'da' : '') + '">' + figur({ farbe: i < n ? FARBEN[i] : '#8FA3A8', look: i }) + '</span>').join('') + '</div><button data-a="mehrLeute" aria-label="Eine Person mehr"' + (n >= 8 ? ' disabled' : '') + '>+</button></div>' +
     '<div class="leiste">' + C('m', '', 'Alles') + C('m', 'vs', 'Gegeneinander') + C('m', 'koop', 'Zusammen') + C('m', 'reihum', 'Abwechselnd') + '</div>' +
     '<div class="leiste">' + C('min', 0, 'Egal wie lang') + C('min', 5, 'Bis 5 Min.') + C('min', 10, 'Bis 10 Min.') + C('min', 99, 'Ab 20 Min.') + '</div>' +
     '<div class="leiste">' + C('p', '', 'Alle Konsolen') + pl.map(p => C('p', p, e(plat(p)))).join('') + '</div>';
 }
 function spieleSeite() {
-  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span>' + APPS + '</div><h1>Zu wievielt seid ihr?</h1></div></div><main class="inhalt"><div id="filter">' + filterFeld() + '</div>' +
+  return '<main class="inhalt"><h2 class="ab" style="margin:0 0 10px">Zu wievielt seid ihr?</h2><div id="filter">' + filterFeld() + '</div>' +
     '<label class="suche" style="margin-top:8px">' + I.lupe + '<input id="suche" type="search" placeholder="Spiel suchen" autocomplete="off" aria-label="Spiel suchen" value="' + e(suche) + '"></label><div id="regal">' + regal() + '</div></main>';
 }
 function spielBlatt(g) {
@@ -274,25 +271,25 @@ function rekordSeite() {
   const ab = Object.keys(D).filter(k => k.startsWith('abend_')).map(k => D[k]).sort((a, b) => b.start - a.start), t = {};
   ab.forEach(a => { for (const i in a.punkte) { t[i] = t[i] || { id: i, pkt: 0, siege: 0, ab: 0 }; t[i].pkt += a.punkte[i]; t[i].siege += (a.siege || {})[i] || 0; t[i].ab++; } });
   const l = Object.values(t).filter(x => leute().some(p => p.id === x.id)).sort((a, b) => b.pkt - a.pkt), g = {}; rekorde().forEach(r => (g[r.p + '::' + r.n] = g[r.p + '::' + r.n] || []).push(r));
-  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span>' + APPS + '</div><h1>Ruhm und Ehre</h1></div></div><main class="inhalt">' +
+  return '<main class="inhalt">' +
     '<div class="block"><h2>Ewige Bestenliste</h2>' + (l.length ? rangliste(l, x => siegText(x.siege) + ' an ' + x.ab + (x.ab === 1 ? ' Abend' : ' Abenden')) : '<p class="leise">Beendet einen Zockerabend, dann zählen seine Punkte hier mit.</p>') + '</div>' +
-    '<div class="block"><h2>Highscores</h2>' + (Object.keys(g).length ? Object.keys(g).map(k => '<h3 style="margin-top:16px">' + e(g[k][0].n) + ' <span class="leise" style="font-size:17px">' + e(plat(g[k][0].p)) + '</span></h3>' + rekordListe(g[k].slice(0, 5))).join('') : '<p class="leise">Such unter „Spiele finden“ ein Spiel aus und trag dort den ersten Highscore ein.</p>') + '</div>' +
-    (ab.length ? '<div class="block"><h2>Vergangene Abende</h2><div>' + ab.slice(0, 20).map(a => '<div class="eintrag"><div><b>' + datum(a.start) + '</b><small>' + (a.sieger ? 'Gewonnen: ' + e(person(a.sieger).name) + '. ' : 'Unentschieden. ') + a.spiele.slice(0, 5).map(e).join(', ') + '</small></div></div>').join('') + '</div></div>' : '') +
-    '<button class="textknopf" data-a="abmelden">Abmelden (' + e(ich) + ')</button></main>';
+    '<div class="block"><h2>Highscores</h2>' + (Object.keys(g).length ? Object.keys(g).map(k => '<h3 style="margin-top:16px">' + e(g[k][0].n) + ' <span class="leise" style="font-size:17px">' + e(plat(g[k][0].p)) + '</span></h3>' + rekordListe(g[k].slice(0, 5))).join('') : '<p class="leise">Such unter „Spiele“ ein Spiel aus und trag dort den ersten Highscore ein.</p>') + '</div>' +
+    (ab.length ? '<div class="block"><h2>Vergangene Abende</h2><div>' + ab.slice(0, 20).map(a => '<div class="eintrag"><div><b>' + datum(a.start) + '</b><small>' + (a.sieger ? 'Gewonnen: ' + e(person(a.sieger).name) + '. ' : 'Unentschieden. ') + a.spiele.slice(0, 5).map(e).join(', ') + '</small></div></div>').join('') + '</div></div>' : '') + '</main>';
 }
 
 // ── Anzeige ──
 function zeige() {
   if (!uid) return;
   if (!geladen) return;
-  $('#app').innerHTML = (seite === 'abend' ? abendSeite() : seite === 'spiele' ? spieleSeite() : rekordSeite()) +
-    '<nav class="unten" aria-label="Bereiche">' + [['abend', I.sofa, 'Zockerabend'], ['spiele', I.pad, 'Spiele finden'], ['rekorde', I.pokal, 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + x[2] + '</button>').join('') + '</nav>';
+  $('#app').innerHTML = '<div class="konto"><span>' + e(ich) + '</span><button data-a="abmelden">Logout</button></div>' + Retro.kopf +
+    '<nav class="tab-bar" aria-label="Bereiche">' + [['abend', 'Zockerabend'], ['spiele', 'Spiele'], ['rekorde', 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('') + '</nav>' +
+    (seite === 'abend' ? abendSeite() : seite === 'spiele' ? spieleSeite() : rekordSeite());
   neuerPlatz = '';
 }
 let letzterFokus = null;
 function blatt(h) { const offen = !$('#sheet').hidden; if (!offen) letzterFokus = document.activeElement; $('#sheet').innerHTML = '<div role="dialog" aria-modal="true"' + (offen ? ' style="animation:none"' : '') + '>' + '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button>' + h + '</div>'; $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; }
 function zu() { $('#sheet').hidden = true; $('#gross').hidden = true; $('#sheet').innerHTML = $('#gross').innerHTML = ''; document.body.style.overflow = ''; if (letzterFokus && letzterFokus.isConnected) letzterFokus.focus({ preventScroll: true }); }
-function gross(t, u, inhalt) { letzterFokus = document.activeElement; $('#gross').innerHTML = '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button><h2>' + e(t) + '</h2>' + (u ? '<p>' + e(u) + '</p>' : '') + '<div class="mitte">' + inhalt + '</div>'; $('#gross').hidden = false; document.body.style.overflow = 'hidden'; }
+function gross(t, u, inhalt) { letzterFokus = document.activeElement; $('#gross').innerHTML = '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button><h2>' + e(t) + '</h2>' + (u ? '<p>' + e(u) + '</p>' : '') + '<div class="mitte">' + inhalt + '</div>'; $('#gross').hidden = false; Retro.roehre($('#gross .mitte')); document.body.style.overflow = 'hidden'; }
 window.addEventListener('popstate', () => { if (!$('#sheet').hidden || !$('#gross').hidden) zu(); });
 
 // ── Fotos ──
@@ -374,7 +371,7 @@ const A = {
   niemand() { zu(); A.keinSpiel(); },
   rundeWeg() { const r = abend().runden.slice(-1)[0]; if (r) frage('Letzte Runde löschen?', r.n + ' zählt dann nicht mehr.', 'Runde löschen', () => { const a = kopie(); a.runden.pop(); setzeAbend(a); zeige(); }); },
   turnierNeu() { const a = kopie(); if (a.da.length < 3) return; a.turnier = turnierBau(a.da, a.jetzt); setzeAbend(a); zeige(); scrollTo(0, 0); },
-  duell(b) { const a = kopie(), x = a.turnier.runden[+b.dataset.r].d[+b.dataset.i]; if (!x.a || !x.b) return; x.w = x.w === x[b.dataset.f] ? '' : x[b.dataset.f]; rueckt(a.turnier); setzeAbend(a); const s = ($('.baum') || {}).scrollLeft; zeige(); if ($('.baum')) $('.baum').scrollLeft = s; },
+  duell(b) { const a = kopie(), x = a.turnier.runden[+b.dataset.r].d[+b.dataset.i]; if (!x.a || !x.b) return; x.w = x.w === x[b.dataset.f] ? '' : x[b.dataset.f]; rueckt(a.turnier); setzeAbend(a); const s = ($('.baum') || {}).scrollLeft; zeige(); if ($('.baum')) $('.baum').scrollLeft = s; const k = x.w && $('.duell [data-r="' + b.dataset.r + '"][data-i="' + b.dataset.i + '"]'); if (k) Retro.schacht(k.parentNode); },
   turnierFertig() { const a = kopie(), t = a.turnier, s = turnierSieger(t), f = t.runden[t.runden.length - 1].d[0]; rundeDazu(a, { p: t.p, n: t.n, turnier: true, rang: [s, f.a === s ? f.b : f.a], n_: a.da.length }); zeige(); scrollTo(0, 0); toast('Punkte für ' + person(s).name + ' eingetragen'); },
   turnierWeg() { frage('Turnier abbrechen?', 'Die bisherigen Duelle gehen verloren.', 'Turnier abbrechen', () => { const a = kopie(); a.turnier = null; setzeAbend(a); zeige(); }); },
   einladen, async linkKopieren() { try { await navigator.clipboard.writeText(gastLink(abend().share)); toast('Link kopiert'); } catch (x) { prompt('Link zum Kopieren:', gastLink(abend().share)); } },
@@ -419,7 +416,7 @@ document.addEventListener('change', async ev => { if (ev.target.id !== 'foto' ||
 // ── Start ──
 const ladeCover = () => fetch('../covers.json').then(r => r.json()).then(j => { COVERS = j.covers || {}; }).catch(() => {});
 function loginSeite() {
-  $('#app').innerHTML = zimmer(tvText('Wer bist du?', 'Melde dich mit deinem COLLECT-Konto an.'), [], true) + '<form class="login" data-f="login"><label for="ln">Benutzername</label><input class="feld" id="ln" autocomplete="username" autocapitalize="none" required><label for="lp">Passwort</label><input class="feld" id="lp" type="password" autocomplete="current-password" required><p class="fehler" id="lf" role="alert"></p><button class="knopf haupt" style="margin-top:14px">Anmelden</button></form>';
+  $('#app').innerHTML = Retro.kopf + '<form class="login" data-f="login"><h2>COUCH</h2><p>Melde dich mit deinem COLLECT-Konto an.</p><label for="ln">Benutzername</label><input class="feld" id="ln" autocomplete="username" autocapitalize="none" required><label for="lp">Passwort</label><input class="feld" id="lp" type="password" autocomplete="current-password" required><p class="fehler" id="lf" role="alert"></p><button class="knopf haupt" style="margin-top:14px">Anmelden</button></form>';
 }
 let abo = [];
 function start(u) {
@@ -439,13 +436,13 @@ function gast(id) {
   document.body.classList.add('gast');
   db.collection('shares').doc(id).onSnapshot(s => {
     const d = s.exists && s.data();
-    if (!d || d.kind !== 'couch') { $('#app').innerHTML = zimmer(tvText('Kein Signal', 'Diesen Zockerabend gibt es nicht mehr.'), [], true); return; }
+    if (!d || d.kind !== 'couch') { $('#app').innerHTML = Retro.kopf + zimmer(tvText('Kein Signal', 'Diesen Zockerabend gibt es nicht mehr.'), [], true); return; }
     const wer = i => d.leute.find(x => x.id === i) || { name: '', farbe: '#888888', look: 1 }, t = d.leute.slice().sort((a, b) => b.pkt - a.pkt || b.siege - a.siege), da = d.da.map(wer), T = d.turnier, n = T && naechstesDuell(T);
     const bild = d.ende ? tvText(fuehrt(t) ? wer(t[0].id).name + ' gewinnt den Abend' : 'Abend beendet') : T ? (n ? tvText(wer(n.a).name + ' gegen ' + wer(n.b).name, rundenName(T, n.r)) : tvText(wer(turnierSieger(T)).name + ' gewinnt!')) : d.jetzt ? tvCover(/^https?:\/\//.test(d.jetzt.cover || '') ? d.jetzt.cover : '', d.jetzt.n) : tvText('Gleich geht es weiter', 'Das nächste Spiel wird ausgesucht.');
-    $('#app').innerHTML = zimmer(bild, da, true, fuehrt(t)) + '<main class="inhalt">' + (d.jetzt && !T && !d.ende ? '<div class="block ergebnis"><h2>' + e(d.jetzt.n) + '</h2><p class="leise">' + e(d.jetzt.plat) + '</p>' + (d.jetzt.mission ? '<div class="mission" style="margin-bottom:0"><b>Hausregel</b>' + e(d.jetzt.mission) + '</div>' : '') + '</div>' : '') +
+    $('#app').innerHTML = Retro.kopf + zimmer(bild, da, true, fuehrt(t)) + '<main class="inhalt">' + (d.jetzt && !T && !d.ende ? '<div class="block ergebnis"><h2>' + e(d.jetzt.n) + '</h2><p class="leise">' + e(d.jetzt.plat) + '</p>' + (d.jetzt.mission ? '<div class="mission" style="margin-bottom:0"><b>Hausregel</b>' + e(d.jetzt.mission) + '</div>' : '') + '</div>' : '') +
       (T && !d.ende ? '<div class="block"><h2>' + e(T.n) + '</h2>' + baum(T, wer, true) + '</div>' : '') + '<div class="block"><h2>' + (d.ende ? 'Endstand' : 'Stand heute Abend') + '</h2>' + rangliste(t) + '</div>' +
       (d.runden.length ? '<div class="block"><h2>Bisher gespielt</h2><div>' + d.runden.slice().reverse().map(r => '<div class="eintrag"><div>' + e(r.n) + '<small>' + (r.zus ? 'Gemeinsam geschafft' : 'Gewonnen: ' + e(wer(r.sieger).name)) + '</small></div></div>').join('') + '</div></div>' : '') + '<p class="fussnote">Zuschauer bei ' + e(d.name) + '. Aktualisiert sich von selbst.</p></main>';
-  }, () => { $('#app').innerHTML = zimmer(tvText('Kein Signal', 'Prüf deine Verbindung und lade die Seite neu.'), [], true); });
+  }, () => { $('#app').innerHTML = Retro.kopf + zimmer(tvText('Kein Signal', 'Prüf deine Verbindung und lade die Seite neu.'), [], true); });
 }
 const gastId = new URLSearchParams(location.search).get('g');
 if (gastId && /^[a-z0-9]{6,40}$/.test(gastId)) gast(gastId);
