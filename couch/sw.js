@@ -1,7 +1,7 @@
 // COUCH – Offline-Modus. Bei jeder neuen Version hochzählen.
-const CACHE = 'couch-v1.0';
+const CACHE = 'couch-v1.1';
 const COVER = 'couch-cover';
-const DATEIEN = ['./', 'style.css?v=1.0', 'app.js?v=1.0', 'daten.js?v=1.0', 'qrcode.js', 'manifest.webmanifest', 'icon-192.png',
+const DATEIEN = ['./', 'style.css?v=1.1', 'app.js?v=1.1', 'daten.js?v=1.1', 'qrcode.js', 'manifest.webmanifest', 'icon-192.png',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', '../covers.json'];
 const FREMD = ['app', 'auth', 'firestore'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '-compat.js');
 self.addEventListener('install', e => e.waitUntil((async () => {

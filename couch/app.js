@@ -1,6 +1,6 @@
-// COUCH v1.0 – Zockerabend und Couch-Begleiter. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
+// COUCH v1.1 – Multiplayer-Spiele finden und den Zockerabend auswerten. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.0';
+const VERSION = 'v1.1';
 firebase.initializeApp({
   apiKey: 'AIzaSyDOz7P4B5TpbhWTHraxx9T2bNYrGqPHwIs', authDomain: 'collect-spielesammlung.firebaseapp.com',
   projectId: 'collect-spielesammlung', storageBucket: 'collect-spielesammlung.firebasestorage.app',
@@ -18,6 +18,7 @@ const PLAT = {
 const FARBEN = ['#D8402B', '#2E6FC4', '#F0BE2E', '#2C9457', '#D66BA0', '#7B5CC0', '#3BB3B8', '#F4F1E8'];
 // Haar, Haut, Schnitt
 const LOOKS = [['#E5C05B', '#F0BE98', 'kurz'], ['#4A2E1D', '#EDB88F', 'kurz'], ['#1E1A1A', '#8A5535', 'kurz'], ['#7A4424', '#F0BE98', 'lang'], ['#1E1A1A', '#C98D62', 'lang'], ['#C3562A', '#F3C6A5', 'dutt'], ['#2B3A67', '#EDB88F', 'kappe'], ['#EDB88F', '#EDB88F', 'glatze']];
+const APPS = '<nav class="apps" aria-label="Deine Apps"><a href="../">COLLECT</a><a href="../clue/">CLUE</a></nav>';
 const MODUS = { vs: 'gegeneinander', koop: 'zusammen', reihum: 'abwechselnd' };
 
 const IC = (d, x) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (x || '') + '>' + d + '</svg>';
@@ -29,8 +30,6 @@ const I = {
   lupe: IC('<circle cx="10.500" cy="10.500" r="6.500"/><path d="M20 20l-4.800-4.800"/>'), zu: IC('<path d="M5 5l14 14M19 5L5 19"/>'), zurueck: IC('<path d="M15 5l-7 7 7 7"/>'),
   muell: IC('<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/>'), foto: IC('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>')
 };
-const PF = { u: 0, r: 90, d: 180, l: 270 };
-
 // ── Helfer ──
 const $ = s => document.querySelector(s);
 const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,8 +45,9 @@ let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.clas
 
 // ── Zustand ──
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
-let seite = 'abend', spiel = null, suche = '', filterP = '', mehr = 60, rollt = null, neuerPlatz = '';
+let seite = 'abend', suche = '', mehr = 45, rollt = null, neuerPlatz = '';
 let wahl = { min: 0, p: '', wechsel: true };
+let filter = { n: 0, m: '', min: 0, p: '' };
 try { Object.assign(wahl, JSON.parse(localStorage.getItem('couch_wahl') || '{}')); } catch (x) {}
 const merkWahl = () => { try { localStorage.setItem('couch_wahl', JSON.stringify(wahl)); } catch (x) {} };
 
@@ -65,9 +65,8 @@ function setzeAbend(a) { sichern('abend', a); teile(); }
 // ── Spielwissen ──
 const WISSEN = {};
 SPIEL_DATEN.trim().split('\n').forEach(z => { const [p, m, max, min, t] = z.split('|'); t.split(';').forEach(n => { WISSEN[p + '::' + norm(n)] = { m, max: +max, min: +min }; }); });
-const sauber = n => n.replace(/\s+x\d+$/i, '').trim();
+const sauber = n => /mega ?man/i.test(n) ? n.trim() : n.replace(/\s+x\d+$/i, '').trim();
 const wissen = g => ((D.zusatz && D.zusatz.regeln) || {})[hash(key(g))] || WISSEN[g.p + '::' + norm(g.n)] || WISSEN[g.p + '::' + norm(sauber(g.n))] || null;
-const cheatsFuer = g => { const n = norm(sauber(g.n)), c = CHEATS.find(x => x.p === g.p && x.n.test(n) && !(x.not && x.not.test(n))); return c ? c.c : []; };
 function missionFuer(g) { const n = sauber(g.n); if (MISSIONEN[n]) return MISSIONEN[n]; const a = MISSION_ALLG[wissen(g).m]; return a[Math.floor(Math.random() * a.length)]; }
 function passend() {
   const n = abend().da.length || 2;
@@ -124,7 +123,7 @@ function zimmer(bild, da, gast, krone) {
     const frei = da.length ? 1 : 3;
     for (let i = 0; i < frei; i++) { k += '<button class="platz neu" data-a="neuePerson" aria-label="Person dazusetzen">' + FREI + '</button>'; s += '<div class="schild">&nbsp;</div>'; }
   }
-  return '<div class="zimmer">' + LAMPE + POSTER + '<div class="kopfzeile"><span class="logo">COUCH</span>' + (gast ? '' : '<a href="../">Zu COLLECT</a>') + '</div>' +
+  return '<div class="zimmer">' + LAMPE + POSTER + '<div class="kopfzeile"><span class="logo">COUCH</span>' + (gast ? '' : APPS) + '</div>' +
     '<div class="moebel"><div class="tv"><div class="bild" id="bild">' + bild + '</div></div><div class="fuss"></div></div>' +
     '<div class="sofa"><div class="koepfe">' + k + '</div><div class="lehne">' + s + '</div></div></div>';
 }
@@ -169,14 +168,14 @@ function abendSeite() {
       '<button class="knopf haupt" data-a="ergebnis">Wer hat gewonnen?</button>' +
       '<div class="zwei"><button class="knopf" data-a="wuerfeln">' + I.wuerfel + 'Anderes</button><button class="knopf" data-a="turnierNeu"' + (da.length < 3 ? ' disabled' : '') + '>' + I.pokal + 'Turnier</button></div>' +
       (da.length < 3 ? '<p class="leise mini" style="margin-top:8px">Ein Turnier geht ab drei Leuten.</p>' : '') +
-      '<div class="zwei" style="margin-top:4px"><button class="textknopf" data-a="oeffnen" data-k="' + e(key(j)) + '">Cheats und Notizen</button><button class="textknopf" data-a="keinSpiel">Auswahl ändern</button></div></div>';
+      '<div class="zwei" style="margin-top:4px"><a class="textknopf" style="display:grid;place-items:center" href="../clue/?s=' + encodeURIComponent(key(j)) + '">Tipps in CLUE</a><button class="textknopf" data-a="keinSpiel">Auswahl ändern</button></div></div>';
   } else {
     const pl = [...new Set(HABEN.filter(wissen).map(g => g.p))];
     h += '<div class="block"><button class="knopf haupt" style="margin-bottom:18px" data-a="wuerfeln"' + (zahlP ? '' : ' disabled') + '>' + I.wuerfel + 'Spiel auslosen</button><p class="frage" style="margin-top:0">Wie viel Zeit habt ihr?</p><div class="wahl">' + [[10, 'Kurze Runde'], [20, 'Etwas länger'], [0, 'Egal']].map(x => '<button data-a="zeit" data-v="' + x[0] + '" aria-pressed="' + (wahl.min === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
       '<p class="frage">Auf welcher Konsole?</p><div class="leiste"><button class="chip" data-a="konsole" data-v="" aria-pressed="' + !wahl.p + '">Alle</button>' + pl.map(p => '<button class="chip" data-a="konsole" data-v="' + e(p) + '" aria-pressed="' + (wahl.p === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
       '<button class="schalter" role="switch" aria-checked="' + !!wahl.wechsel + '" data-a="wechsel"><span><b>Abwechseln ist okay</b><br><span class="leise mini">Aus: nur Spiele, bei denen alle gleichzeitig dran sind</span></span><i></i></button>' +
       (zahlP ? '' : '<p class="leise mini" style="margin-top:10px">Dazu passt kein Spiel. Nimm eine andere Konsole oder erlaube Abwechseln.</p>') +
-      '<button class="textknopf" data-a="selbst" style="width:100%">Spiel selbst aussuchen</button></div>';
+      '<button class="textknopf" data-a="seite" data-v="spiele" style="width:100%">Lieber selbst aussuchen</button></div>';
   }
   if (da.length && (a.runden.length || a.start)) {
     h += a.runden.length ? '<div class="block"><h2>Stand heute Abend</h2>' + rangliste(t) + '<div>' + a.runden.slice(-4).reverse().map(r => '<div class="eintrag"><div>' + e(r.n) + '<small>' + (r.zus ? 'Gemeinsam geschafft' : (r.turnier ? 'Turniersieg: ' : 'Gewonnen: ') + e(person(r.rang[0]).name)) + '</small></div></div>').join('') + '</div><button class="textknopf" data-a="rundeWeg">Letzte Runde löschen</button></div>' : '';
@@ -231,52 +230,41 @@ function turnierBlock(a) {
     (s ? '<button class="knopf haupt" data-a="turnierFertig">Punkte gutschreiben</button>' : '') + '<button class="textknopf" data-a="turnierWeg">Turnier abbrechen</button></div>';
 }
 
-// ── Seite: Begleiter ──
-const akteId = g => 'spiel_' + hash(key(g));
-const akte = g => D[akteId(g)] || { p: g.p, n: g.n, stand: [], codes: [], at: 0 };
-const kachel = (g, s) => '<button class="spiel" data-a="oeffnen" data-k="' + e(key(g)) + '">' + huelle(g) + '<b>' + e(g.n) + '</b><small>' + e(s || plat(g.p)) + '</small></button>';
-function treffer() { const q = norm(suche).split(' ').filter(Boolean); return HABEN.filter(g => (!filterP || g.p === filterP) && q.every(w => norm(g.n + ' ' + plat(g.p) + ' ' + g.p).includes(w))); }
+// ── Seite: Spiele finden ──
+const kachel = (g, s) => '<button class="spiel" data-a="spielZeigen" data-k="' + e(key(g)) + '">' + huelle(g) + '<b>' + e(g.n) + '</b><small>' + e(s || plat(g.p)) + '</small></button>';
+const anzahl = () => filter.n || abend().da.length || 2;
+function treffer() {
+  const q = norm(suche).split(' ').filter(Boolean), n = anzahl();
+  return HABEN.filter(g => { const w = wissen(g); return w && (w.m === 'reihum' || w.max >= n) && (!filter.m || w.m === filter.m) && (!filter.min || (filter.min === 99 ? w.min >= 20 : w.min <= filter.min)) && (!filter.p || g.p === filter.p) && q.every(x => norm(g.n + ' ' + plat(g.p) + ' ' + g.p).includes(x)); }).sort((a, b) => (wissen(a).m === 'reihum') - (wissen(b).m === 'reihum'));
+}
+const kurz = g => { const w = wissen(g); return plat(g.p) + ', ' + (w.m === 'reihum' ? 'abwechselnd' : 'bis ' + w.max + (w.m === 'koop' ? ' zusammen' : '')); };
 function regal() {
   const t = treffer();
   if (!HABEN.length) return '<p class="leise">Deine Haben-Liste in COLLECT ist leer. Trag dort Spiele ein, dann stehen sie auch hier.</p>';
-  if (!t.length) return '<p class="leise">Kein Spiel gefunden. Prüf die Schreibweise oder wähl eine andere Konsole.</p>';
-  return '<div class="regal">' + t.slice(0, mehr).map(g => kachel(g)).join('') + '</div>' + (t.length > mehr ? '<button class="knopf" style="margin-top:16px" data-a="mehr">Weitere zeigen</button>' : '');
+  const ohne = suche.trim().length > 1 ? HABEN.filter(g => !wissen(g) && norm(g.n).includes(norm(suche))).slice(0, 6) : [];
+  return (t.length ? '<h2 style="margin:2px 0 12px">' + t.length + (t.length === 1 ? ' Spiel' : ' Spiele') + ' für ' + (anzahl() === 1 ? 'eine Person' : anzahl() + ' Leute') + '</h2><div class="regal">' + t.slice(0, mehr).map(g => kachel(g, kurz(g))).join('') + '</div>' : '<p class="leise">Dazu passt nichts aus deiner Sammlung. Nimm weniger Leute oder eine andere Spielart.</p>') +
+    (t.length > mehr ? '<button class="knopf" style="margin-top:16px" data-a="mehr">Weitere zeigen</button>' : '') +
+    (ohne.length ? '<h3 style="margin:22px 0 10px">Noch ohne Spielerzahl</h3><div class="regal">' + ohne.map(g => kachel(g)).join('') + '</div>' : '');
 }
-function begleiterSeite() {
-  const neu = Object.keys(D).filter(k => k.startsWith('spiel_')).map(k => D[k]).filter(x => x.at).sort((a, b) => b.at - a.at).slice(0, 8);
-  const pl = [...new Set(HABEN.map(g => g.p))];
-  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span><a href="../">Zu COLLECT</a></div><h1>Was spielst du gerade?</h1><p>Cheats, Passwörter und dein letzter Stand.</p></div></div><main class="inhalt">' +
-    (neu.length ? '<div class="block"><h2>Weiterspielen</h2><div class="weiter">' + neu.map(x => kachel(x, datum(x.at).replace(/ \d{4}$/, ''))).join('') + '</div></div>' : '') +
-    '<label class="suche" style="margin-top:0">' + I.lupe + '<input id="suche" type="search" placeholder="Spiel suchen" autocomplete="off" aria-label="Spiel suchen" value="' + e(suche) + '"></label>' +
-    '<div class="leiste" style="margin-bottom:12px"><button class="chip" data-a="filter" data-v="" aria-pressed="' + !filterP + '">Alle</button>' + pl.map(p => '<button class="chip" data-a="filter" data-v="' + e(p) + '" aria-pressed="' + (filterP === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
-    '<div id="regal">' + regal() + '</div></main>';
+function filterFeld() {
+  const pl = [...new Set(HABEN.filter(wissen).map(g => g.p))], n = anzahl();
+  const C = (k, v, t) => '<button class="chip" data-a="filtern" data-k="' + k + '" data-v="' + e(v) + '" aria-pressed="' + (String(filter[k]) === String(v)) + '">' + t + '</button>';
+  return '<div class="zaehler"><button data-a="weniger" aria-label="Eine Person weniger"' + (n <= 1 ? ' disabled' : '') + '>−</button><div class="reihe" role="status" aria-label="' + n + ' Personen">' + Array.from({ length: 8 }, (x, i) => '<span class="' + (i < n ? 'da' : '') + '">' + figur({ farbe: i < n ? FARBEN[i] : '#8FA3A8', look: i }) + '</span>').join('') + '</div><button data-a="mehrLeute" aria-label="Eine Person mehr"' + (n >= 8 ? ' disabled' : '') + '>+</button></div>' +
+    '<div class="leiste">' + C('m', '', 'Alles') + C('m', 'vs', 'Gegeneinander') + C('m', 'koop', 'Zusammen') + C('m', 'reihum', 'Abwechselnd') + '</div>' +
+    '<div class="leiste">' + C('min', 0, 'Egal wie lang') + C('min', 5, 'Bis 5 Min.') + C('min', 10, 'Bis 10 Min.') + C('min', 99, 'Ab 20 Min.') + '</div>' +
+    '<div class="leiste">' + C('p', '', 'Alle Konsolen') + pl.map(p => C('p', p, e(plat(p)))).join('') + '</div>';
 }
-
-// Tasten im Look des jeweiligen Pads
-function tasten(k, p) {
-  const F = p === 'SNES' ? { A: 'rot', B: 'gelb', X: 'blau', Y: 'gruen' } : p === 'NES' ? { A: 'rot', B: 'rot' } : {};
-  const PS = { '△': ['dreieck', 'Dreieck', '<path d="M12 4l9 15H3z"/>'], 'O': ['kreis', 'Kreis', '<circle cx="12" cy="12" r="8.500"/>'], '✕': ['kreuzx', 'Kreuz', '<path d="M5 5l14 14M19 5L5 19"/>'], '□': ['quadrat', 'Quadrat', '<rect x="4" y="4" width="16" height="16"/>'] };
-  return '<span class="tasten">' + k.split(' ').map(t => {
-    if (t in PF) return '<span class="ta kreuz" role="img" aria-label="' + { u: 'hoch', d: 'runter', l: 'links', r: 'rechts' }[t] + '"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(' + PF[t] + 'deg)"><path d="M12 3l8.500 9.500H15.500V21h-7v-8.500H3.500z"/></svg></span>';
-    if (PS[t]) return '<span class="ta ' + PS[t][0] + '" role="img" aria-label="' + PS[t][1] + '">' + IC(PS[t][2]) + '</span>';
-    if (t === '+') return '<span class="ta plus">+</span>';
-    return '<span class="ta ' + (F[t] || '') + (t.length > 1 || ((t === 'L' || t === 'R') && p === 'SNES') ? ' breit' : '') + '">' + e(t) + '</span>';
-  }).join('') + '</span>';
+function spieleSeite() {
+  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span>' + APPS + '</div><h1>Zu wievielt seid ihr?</h1></div></div><main class="inhalt"><div id="filter">' + filterFeld() + '</div>' +
+    '<label class="suche" style="margin-top:8px">' + I.lupe + '<input id="suche" type="search" placeholder="Spiel suchen" autocomplete="off" aria-label="Spiel suchen" value="' + e(suche) + '"></label><div id="regal">' + regal() + '</div></main>';
 }
-function spielSeite(g) {
-  const a = akte(g), c = cheatsFuer(g), s = a.stand[0], w = wissen(g), q = encodeURIComponent(sauber(g.n).replace(/\(.*?\)|\/.*/g, '').trim()), Q = t => 'https://www.google.com/search?q=' + q + '+' + encodeURIComponent(plat(g.p) + ' ' + t);
-  const rek = rekorde().filter(r => r.p === g.p && r.n === g.n);
-  let h = '<div class="spielkopf"><button class="zurueck" data-a="zurueck">' + I.zurueck + 'Alle Spiele</button><div>' + huelle(g) + '<div><h1>' + e(g.n) + '</h1><p>' + e(plat(g.p)) + (w ? '<br>' + besetzung(g) : '') + '</p></div></div></div><main class="inhalt">';
-  h += '<div class="block"><h2>Hier war ich</h2>' + (s ? '<div class="stand">' + e(s.t) + '</div><p class="leise mini">' + datum(s.at) + '</p>' + (s.foto ? '<button data-a="fotoZeigen" data-f="' + e(s.foto) + '" class="textknopf">Foto ansehen</button>' : '') : '<p class="leise">Schreib kurz auf, wo du stehst. In drei Monaten bist du froh drum.</p>') +
-    '<button class="knopf" style="margin-top:12px" data-a="standNeu">' + (s ? 'Neuen Stand notieren' : 'Stand notieren') + '</button>' +
-    (s ? '<details style="margin-top:8px"><summary class="textknopf" style="cursor:pointer">Alle Einträge</summary>' + a.stand.map((x, i) => '<div class="eintrag"><div>' + e(x.t || 'Foto') + '<small>' + datum(x.at) + '</small></div><button class="weg" data-a="standWeg" data-i="' + i + '" aria-label="Eintrag löschen">' + I.muell + '</button></div>').join('') + '</details>' : '') + '</div>';
-  h += '<div class="block"><h2>Meine Passwörter</h2>' + (a.codes.length ? '<div>' + a.codes.map(x => '<div class="eintrag">' + '<div><button data-a="codeGross" data-id="' + e(x.id) + '" style="text-align:left;padding:0"><b>' + e(x.w || 'Ohne Titel') + '</b>' + (x.t ? '<br><span class="tippen">' + e(x.t) + '</span>' : '<br><span class="leise">Foto, zum Ansehen tippen</span>') + '</button></div><button class="weg" data-a="codeWeg" data-id="' + e(x.id) + '" aria-label="Passwort löschen">' + I.muell + '</button></div>').join('') + '</div>' : '<p class="leise">Passwort vom Bildschirm abfotografieren oder eintippen. Beim nächsten Mal steht es groß auf dem Handy.</p>') +
-    '<button class="knopf" style="margin-top:12px" data-a="codeNeu">' + I.foto + 'Passwort sichern</button></div>';
-  h += '<div class="block"><h2>Cheats</h2>' + (c.length ? '<p class="leise mini">Antippen für die große Ansicht.</p>' + c.map((x, i) => '<button class="cheat" data-a="cheatGross" data-i="' + i + '"><b>' + e(x.w) + '</b><small>' + e(x.wo) + '</small>' + (x.k ? tasten(x.k, g.p) : '<span class="tippen">' + e(x.t) + '</span>') + '</button>').join('') : '<p class="leise">Für dieses Spiel sind keine geprüften Cheats hinterlegt. Über die Links unten findest du welche und kannst sie oben bei deinen Passwörtern sichern.</p>') + '</div>';
-  h += '<div class="block"><h2>Highscores</h2>' + (rek.length ? rekordListe(rek) : '<p class="leise">Noch kein Highscore eingetragen.</p>') + '<button class="knopf" style="margin-top:12px" data-a="rekordNeu">Highscore eintragen</button></div>';
-  h += '<div class="block"><h2>Ich hänge fest</h2><div class="links">' + [[Q('Komplettlösung'), 'Komplettlösung suchen'], [Q('map'), 'Karten suchen'], [Q('cheats'), 'Weitere Cheats suchen'], ['https://strategywiki.org/w/index.php?search=' + q, 'Bei StrategyWiki nachsehen (englisch)'], ['https://www.youtube.com/results?search_query=' + q + '+' + encodeURIComponent(plat(g.p)) + '+longplay', 'Longplay auf YouTube']].map(x => '<a class="knopf" target="_blank" rel="noopener noreferrer" href="' + x[0] + '">' + x[1] + '</a>').join('') + '</div></div>';
-  h += '<div class="block"><h3>Für den Zockerabend</h3><p class="leise">' + (w ? besetzung(g) + ', ca. ' + w.min + ' Minuten pro Runde.' : 'Dieses Spiel wird bisher nicht ausgelost.') + '</p><button class="textknopf" data-a="regel">' + (w ? 'Anpassen' : 'In die Auslosung aufnehmen') + '</button></div>';
-  return h + '</main>';
+function spielBlatt(g) {
+  const w = wissen(g), rek = rekorde().filter(r => r.p === g.p && r.n === g.n).slice(0, 5), da = abend().da.length;
+  blatt('<div class="spielinfo">' + huelle(g) + '<div><h2>' + e(g.n) + '</h2><p class="leise">' + e(plat(g.p)) + (w ? '<br>' + besetzung(g) + '<br>ca. ' + w.min + ' Minuten pro Runde' : '') + '</p></div></div>' +
+    (w && MISSIONEN[sauber(g.n)] ? '<div class="mission"><b>Hausregel</b>' + e(MISSIONEN[sauber(g.n)]) + '</div>' : '') +
+    (w ? '<button class="knopf haupt" data-a="nimm" data-k="' + e(key(g)) + '">' + (da ? 'Das spielen wir' : 'Für heute Abend nehmen') + '</button>' : '<p class="leise" style="margin:14px 0 0">Trag ein, wie viele mitspielen können, dann wird das Spiel auch ausgelost.</p>') +
+    '<div class="zwei"><button class="knopf" style="margin:0" data-a="rekordNeu" data-k="' + e(key(g)) + '">Highscore</button><a class="knopf" style="margin:0" href="../clue/?s=' + encodeURIComponent(key(g)) + '">Tipps in CLUE</a></div>' +
+    (rek.length ? '<h3 style="margin-top:20px">Highscores</h3>' + rekordListe(rek) : '') + '<button class="textknopf" data-a="regel" data-k="' + e(key(g)) + '">' + (w ? 'Spielerzahl und Dauer anpassen' : 'Spielerzahl eintragen') + '</button>');
 }
 
 // ── Seite: Rekorde ──
@@ -286,9 +274,9 @@ function rekordSeite() {
   const ab = Object.keys(D).filter(k => k.startsWith('abend_')).map(k => D[k]).sort((a, b) => b.start - a.start), t = {};
   ab.forEach(a => { for (const i in a.punkte) { t[i] = t[i] || { id: i, pkt: 0, siege: 0, ab: 0 }; t[i].pkt += a.punkte[i]; t[i].siege += (a.siege || {})[i] || 0; t[i].ab++; } });
   const l = Object.values(t).filter(x => leute().some(p => p.id === x.id)).sort((a, b) => b.pkt - a.pkt), g = {}; rekorde().forEach(r => (g[r.p + '::' + r.n] = g[r.p + '::' + r.n] || []).push(r));
-  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span><a href="../">Zu COLLECT</a></div><h1>Ruhm und Ehre</h1></div></div><main class="inhalt">' +
+  return '<div class="spielkopf"><div style="display:block"><div class="kopfzeile" style="padding:10px 0"><span class="logo">COUCH</span>' + APPS + '</div><h1>Ruhm und Ehre</h1></div></div><main class="inhalt">' +
     '<div class="block"><h2>Ewige Bestenliste</h2>' + (l.length ? rangliste(l, x => siegText(x.siege) + ' an ' + x.ab + (x.ab === 1 ? ' Abend' : ' Abenden')) : '<p class="leise">Beendet einen Zockerabend, dann zählen seine Punkte hier mit.</p>') + '</div>' +
-    '<div class="block"><h2>Highscores</h2>' + (Object.keys(g).length ? Object.keys(g).map(k => '<h3 style="margin-top:16px">' + e(g[k][0].n) + ' <span class="leise" style="font-size:17px">' + e(plat(g[k][0].p)) + '</span></h3>' + rekordListe(g[k].slice(0, 5))).join('') : '<p class="leise">Öffne ein Spiel im Begleiter und trag dort den ersten Highscore ein.</p>') + '</div>' +
+    '<div class="block"><h2>Highscores</h2>' + (Object.keys(g).length ? Object.keys(g).map(k => '<h3 style="margin-top:16px">' + e(g[k][0].n) + ' <span class="leise" style="font-size:17px">' + e(plat(g[k][0].p)) + '</span></h3>' + rekordListe(g[k].slice(0, 5))).join('') : '<p class="leise">Such unter „Spiele finden“ ein Spiel aus und trag dort den ersten Highscore ein.</p>') + '</div>' +
     (ab.length ? '<div class="block"><h2>Vergangene Abende</h2><div>' + ab.slice(0, 20).map(a => '<div class="eintrag"><div><b>' + datum(a.start) + '</b><small>' + (a.sieger ? 'Gewonnen: ' + e(person(a.sieger).name) + '. ' : 'Unentschieden. ') + a.spiele.slice(0, 5).map(e).join(', ') + '</small></div></div>').join('') + '</div></div>' : '') +
     '<button class="textknopf" data-a="abmelden">Abmelden (' + e(ich) + ')</button></main>';
 }
@@ -297,20 +285,15 @@ function rekordSeite() {
 function zeige() {
   if (!uid) return;
   if (!geladen) return;
-  $('#app').innerHTML = (spiel ? spielSeite(spiel) : seite === 'abend' ? abendSeite() : seite === 'begleiter' ? begleiterSeite() : rekordSeite()) +
-    '<nav class="unten" aria-label="Bereiche">' + [['abend', I.sofa, 'Zockerabend'], ['begleiter', I.pad, 'Begleiter'], ['rekorde', I.pokal, 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + x[2] + '</button>').join('') + '</nav>';
+  $('#app').innerHTML = (seite === 'abend' ? abendSeite() : seite === 'spiele' ? spieleSeite() : rekordSeite()) +
+    '<nav class="unten" aria-label="Bereiche">' + [['abend', I.sofa, 'Zockerabend'], ['spiele', I.pad, 'Spiele finden'], ['rekorde', I.pokal, 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + x[2] + '</button>').join('') + '</nav>';
   neuerPlatz = '';
 }
 let letzterFokus = null;
 function blatt(h) { const offen = !$('#sheet').hidden; if (!offen) letzterFokus = document.activeElement; $('#sheet').innerHTML = '<div role="dialog" aria-modal="true"' + (offen ? ' style="animation:none"' : '') + '>' + '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button>' + h + '</div>'; $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; }
 function zu() { $('#sheet').hidden = true; $('#gross').hidden = true; $('#sheet').innerHTML = $('#gross').innerHTML = ''; document.body.style.overflow = ''; if (letzterFokus && letzterFokus.isConnected) letzterFokus.focus({ preventScroll: true }); }
 function gross(t, u, inhalt) { letzterFokus = document.activeElement; $('#gross').innerHTML = '<button class="zu" data-a="zu" aria-label="Schließen">' + I.zu + '</button><h2>' + e(t) + '</h2>' + (u ? '<p>' + e(u) + '</p>' : '') + '<div class="mitte">' + inhalt + '</div>'; $('#gross').hidden = false; document.body.style.overflow = 'hidden'; }
-let wach = null; async function wachBleiben(an) { try { if (an && !wach && navigator.wakeLock) { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => wach = null); } else if (!an && wach) await wach.release(); } catch (x) {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && spiel) wachBleiben(true); });
-
-// Handy-Zurück-Taste: erst Fenster schließen, dann Spiel verlassen
-function oeffne(g) { spiel = g; const a = akte(g); if (D[akteId(g)]) { a.at = Date.now(); sichern(akteId(g), a); } seite = 'begleiter'; history.pushState({ s: 1 }, ''); zeige(); scrollTo(0, 0); wachBleiben(true); }
-window.addEventListener('popstate', () => { if (!$('#sheet').hidden || !$('#gross').hidden) { zu(); if (spiel) history.pushState({ s: 1 }, ''); } else if (spiel) { spiel = null; wachBleiben(false); zeige(); } });
+window.addEventListener('popstate', () => { if (!$('#sheet').hidden || !$('#gross').hidden) zu(); });
 
 // ── Fotos ──
 function fotoFeld(t) { return '<label class="knopf" style="margin-top:14px;cursor:pointer">' + I.foto + '<span id="fotoText">' + t + '</span><input type="file" accept="image/*" id="foto" style="position:absolute;opacity:0;width:1px;height:1px"></label><img id="vorschau" class="foto" alt="" hidden style="margin-top:10px;max-height:220px">'; }
@@ -366,12 +349,12 @@ function rundeDazu(a, r) { r.punkte = punkteFuer(r); delete r.n_; r.at = Date.no
 const kopie = () => JSON.parse(JSON.stringify(abend()));
 let frageJa = null; function frage(t, u, ja, f) { frageJa = f; blatt('<h2>' + e(t) + '</h2><p class="leise" style="margin:8px 0 6px">' + e(u) + '</p><button class="knopf haupt" data-a="ja">' + e(ja) + '</button><button class="knopf" data-a="zu">Abbrechen</button>'); }
 const finde = k => HABEN.find(g => key(g) === k) || (() => { const i = k.indexOf('::'); return { p: k.slice(0, i), n: k.slice(i + 2) }; })();
-let auswahl = '';
-function auswahlListe() { const q = norm(auswahl).split(' ').filter(Boolean); const l = HABEN.filter(g => q.every(w => norm(g.n + ' ' + plat(g.p)).includes(w))).sort((a, b) => !!wissen(b) - !!wissen(a)).slice(0, 24); return l.length ? '<div class="regal">' + l.map(g => kachel(g).replace('data-a="oeffnen"', 'data-a="nimm"')).join('') + '</div>' : '<p class="leise">Kein Spiel gefunden.</p>'; }
-
 const A = {
   zu, ja() { const f = frageJa; zu(); if (f) f(); },
-  seite(b) { if (spiel) { spiel = null; wachBleiben(false); history.back(); } seite = b.dataset.v; zeige(); scrollTo(0, 0); },
+  seite(b) { seite = b.dataset.v; zeige(); scrollTo(0, 0); },
+  spielZeigen(b) { spielBlatt(finde(b.dataset.k)); },
+  filtern(b) { const x = [...document.querySelectorAll('#filter .leiste')].map(l => l.scrollLeft), k = b.dataset.k; filter[k] = k === 'min' ? +b.dataset.v : b.dataset.v; neuFiltern(x); },
+  weniger() { filter.n = Math.max(1, anzahl() - 1); neuFiltern(); }, mehrLeute() { filter.n = Math.min(8, anzahl() + 1); neuFiltern(); },
   neuePerson() { const n = leute().length; personBlatt({ farbe: FARBEN[n % FARBEN.length], look: n % LOOKS.length }); },
   platz(b) { personBlatt(person(b.dataset.id)); },
   setzen(b) { const a = kopie(); if (!a.da.includes(b.dataset.id) && a.da.length < 8) a.da.push(b.dataset.id); neuerPlatz = b.dataset.id; setzeAbend(a); zu(); zeige(); },
@@ -381,8 +364,8 @@ const A = {
   personWeg(b) { const i = b.dataset.id; if (abend().turnier) return toast('Erst das Turnier beenden.'); frage(person(i).name + ' löschen?', 'Die Punkte in der ewigen Bestenliste verschwinden damit auch.', 'Löschen', () => { const a = kopie(); a.da = a.da.filter(x => x !== i); sichern('leute', { liste: leute().filter(x => x.id !== i) }); setzeAbend(a); zeige(); }); },
   zeit(b) { wahl.min = +b.dataset.v; merkWahl(); zeige(); }, wechsel() { wahl.wechsel = !wahl.wechsel; merkWahl(); zeige(); },
   konsole(b) { const x = b.parentNode.scrollLeft; wahl.p = b.dataset.v; merkWahl(); zeige(); const l = $('.leiste'); if (l) l.scrollLeft = x; },
-  wuerfeln, selbst() { auswahl = ''; blatt('<h2>Spiel aussuchen</h2><label class="suche" style="margin:14px 0">' + I.lupe + '<input id="auswahl" type="search" placeholder="Spiel suchen" autocomplete="off" aria-label="Spiel suchen"></label><div id="auswahlListe">' + auswahlListe() + '</div>'); },
-  nimm(b) { const g = finde(b.dataset.k), a = kopie(); a.start = a.start || Date.now(); a.id = a.id || neuId(); a.jetzt = { p: g.p, n: g.n, mission: wissen(g) ? missionFuer(g) : '' }; setzeAbend(a); zu(); zeige(); scrollTo(0, 0); },
+  wuerfeln,
+  nimm(b) { const g = finde(b.dataset.k), a = kopie(); a.start = a.start || Date.now(); a.id = a.id || neuId(); a.jetzt = { p: g.p, n: g.n, mission: wissen(g) ? missionFuer(g) : '' }; setzeAbend(a); zu(); seite = 'abend'; zeige(); scrollTo(0, 0); },
   keinSpiel() { const a = kopie(); a.jetzt = null; setzeAbend(a); zeige(); },
   ergebnis() { reihe = []; if (abend().da.length === 1) return toast('Allein gewinnt man immer. Setz noch jemanden dazu.'); ergebnisBlatt(); },
   reihen(b) { const i = b.dataset.id, x = reihe.indexOf(i); if (x >= 0) reihe.splice(x, 1); else reihe.push(i); if (reihe.length === abend().da.length - 1 && x < 0) reihe.push(abend().da.find(y => !reihe.includes(y))); ergebnisBlatt(); },
@@ -405,20 +388,14 @@ const A = {
     if (a.runden.length) { const p = {}, s = {}; t.forEach(x => { p[x.id] = x.pkt; s[x.id] = x.siege; }); sichern('abend_' + (a.id || neuId()), { start: a.start || Date.now(), ende: Date.now(), punkte: p, siege: s, sieger: fuehrt(t), spiele: [...new Set(a.runden.map(r => r.n))] }); }
     teile(true); sichern('abend', { id: '', start: 0, da: [], runden: [], turnier: null, jetzt: null, share: '' }); zu(); seite = a.runden.length ? 'rekorde' : 'abend'; zeige(); scrollTo(0, 0);
   },
-  filter(b) { const x = b.parentNode.scrollLeft; filterP = b.dataset.v; mehr = 60; zeige(); $('.leiste').scrollLeft = x; }, mehr() { mehr += 60; $('#regal').innerHTML = regal(); },
-  oeffnen(b) { oeffne(finde(b.dataset.k)); }, zurueck() { history.back(); },
-  standNeu() { fotoDaten = ''; blatt('<h2>Wo bist du gerade?</h2><form data-f="stand"><label for="st">Notiz</label><textarea class="feld" id="st" maxlength="1500" placeholder="Level 21, vor dem Höhleneingang. Erst noch Heiltränke kaufen."></textarea>' + fotoFeld('Foto vom Bildschirm') + '<button class="knopf haupt" style="margin-top:16px">Speichern</button></form>'); $('#st').focus(); },
-  codeNeu() { fotoDaten = ''; blatt('<h2>Passwort sichern</h2><form data-f="code">' + fotoFeld('Bildschirm abfotografieren') + '<label for="cw">Wofür ist es?</label><input class="feld" id="cw" maxlength="60" autocomplete="off" placeholder="Level 5 mit allen Waffen"><label for="ct">Oder eintippen</label><input class="feld" id="ct" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="knopf haupt" style="margin-top:16px">Speichern</button></form>'); },
-  standWeg(b) { const g = spiel, i = +b.dataset.i; frage('Eintrag löschen?', 'Das lässt sich nicht rückgängig machen.', 'Löschen', () => { const a = akte(g), x = a.stand.splice(i, 1)[0]; if (x && x.foto) fotos().doc(x.foto).delete().catch(fehler); sichern(akteId(g), a); zeige(); }); },
-  codeWeg(b) { const g = spiel, i = b.dataset.id; frage('Passwort löschen?', 'Das lässt sich nicht rückgängig machen.', 'Löschen', () => { const a = akte(g), x = a.codes.find(y => y.id === i); a.codes = a.codes.filter(y => y.id !== i); if (x && x.foto) fotos().doc(x.foto).delete().catch(fehler); sichern(akteId(g), a); zeige(); }); },
-  codeGross(b) { const x = akte(spiel).codes.find(y => y.id === b.dataset.id); if (x.foto) fotoZeigen(x.foto, x.w || spiel.n); else gross(x.w || spiel.n, '', '<span class="tippen">' + e(x.t) + '</span>'); },
-  cheatGross(b) { const x = cheatsFuer(spiel)[+b.dataset.i]; gross(x.w, x.wo, x.k ? tasten(x.k, spiel.p) : '<span class="tippen">' + e(x.t) + '</span>'); },
-  fotoZeigen(b) { fotoZeigen(b.dataset.f, spiel ? spiel.n : 'Beweisfoto'); },
-  rekordNeu() { fotoDaten = ''; const l = leute(); blatt('<h2>Highscore eintragen</h2><form data-f="rekord"><label for="rw">Punkte</label><input class="feld" id="rw" inputmode="numeric" autocomplete="off" required><label for="rn">Wer war das?</label><input class="feld" id="rn" maxlength="14" list="namen" autocomplete="off" required value="' + e(l.length === 1 ? l[0].name : '') + '"><datalist id="namen">' + l.map(p => '<option value="' + e(p.name) + '">').join('') + '</datalist>' + fotoFeld('Beweisfoto') + '<button class="knopf haupt" style="margin-top:16px">Eintragen</button></form>'); },
+  mehr() { mehr += 45; $('#regal').innerHTML = regal(); },
+  fotoZeigen(b) { fotoZeigen(b.dataset.f, 'Beweisfoto'); },
+  rekordNeu(b) { fotoDaten = ''; const l = leute(), g = finde(b.dataset.k); blatt('<h2>Highscore eintragen</h2><p class="leise">' + e(g.n) + '</p><form data-f="rekord" data-k="' + e(key(g)) + '"><label for="rw">Punkte</label><input class="feld" id="rw" inputmode="numeric" autocomplete="off" required><label for="rn">Wer war das?</label><input class="feld" id="rn" maxlength="14" list="namen" autocomplete="off" required value="' + e(l.length === 1 ? l[0].name : '') + '"><datalist id="namen">' + l.map(p => '<option value="' + e(p.name) + '">').join('') + '</datalist>' + fotoFeld('Beweisfoto') + '<button class="knopf haupt" style="margin-top:16px">Eintragen</button></form>'); },
   rekordWeg(b) { const i = b.dataset.id; frage('Highscore löschen?', 'Auch das Beweisfoto wird gelöscht.', 'Löschen', () => { const f = D[i] && D[i].foto; if (f) fotos().doc(f).delete().catch(fehler); loeschen(i); zeige(); }); },
-  regel() { const w = wissen(spiel) || { m: 'vs', max: 2, min: 10 }, o = (v, t, s) => '<option value="' + v + '"' + (v == s ? ' selected' : '') + '>' + t + '</option>'; blatt('<h2>Für den Zockerabend</h2><form data-f="regel"><label for="gm">Wie spielt man es?</label><select class="feld" id="gm">' + o('vs', 'Gegeneinander', w.m) + o('koop', 'Zusammen', w.m) + o('reihum', 'Einer spielt, dann abwechseln', w.m) + '</select><label for="gx">Wie viele gleichzeitig?</label><select class="feld" id="gx">' + [2, 3, 4, 8].map(n => o(n, n === 8 ? 'Bis zu 8' : n, w.max)).join('') + '</select><label for="gt">Wie lange dauert eine Runde?</label><select class="feld" id="gt">' + [5, 10, 15, 20, 30, 40].map(n => o(n, n + ' Minuten', w.min)).join('') + '</select><button class="knopf haupt" style="margin-top:18px">Speichern</button></form>'); },
-  abmelden() { frage('Abmelden?', 'Du wirst auch in COLLECT abgemeldet.', 'Abmelden', () => auth.signOut()); }
+  regel(b) { const g = finde(b.dataset.k), w = wissen(g) || { m: 'vs', max: 2, min: 10 }, o = (v, t, s) => '<option value="' + v + '"' + (v == s ? ' selected' : '') + '>' + t + '</option>'; blatt('<h2>' + e(g.n) + '</h2><form data-f="regel" data-k="' + e(key(g)) + '"><label for="gm">Wie spielt man es?</label><select class="feld" id="gm">' + o('vs', 'Gegeneinander', w.m) + o('koop', 'Zusammen', w.m) + o('reihum', 'Einer spielt, dann abwechseln', w.m) + '</select><label for="gx">Wie viele gleichzeitig?</label><select class="feld" id="gx">' + [2, 3, 4, 8].map(n => o(n, n === 8 ? 'Bis zu 8' : n, w.max)).join('') + '</select><label for="gt">Wie lange dauert eine Runde?</label><select class="feld" id="gt">' + [5, 10, 15, 20, 30, 40].map(n => o(n, n + ' Minuten', w.min)).join('') + '</select><button class="knopf haupt" style="margin-top:18px">Speichern</button></form>'); },
+  abmelden() { frage('Abmelden?', 'Du wirst auch in COLLECT und CLUE abgemeldet.', 'Abmelden', () => auth.signOut()); }
 };
+function neuFiltern(x) { mehr = 45; $('#filter').innerHTML = filterFeld(); if (x) document.querySelectorAll('#filter .leiste').forEach((l, i) => l.scrollLeft = x[i]); $('#regal').innerHTML = regal(); }
 const F = {
   person(f) {
     const name = $('#pn').value.trim(); if (!name) return; const farbe = f.querySelector('[data-a="farbe"][aria-pressed="true"]').dataset.v, look = +f.querySelector('[data-a="look"][aria-pressed="true"]').dataset.v, l = leute().slice(); let id = f.dataset.id;
@@ -426,10 +403,8 @@ const F = {
     if (id) l[l.findIndex(x => x.id === id)] = { id, name, farbe, look }; else { id = neuId(); l.push({ id, name, farbe, look }); }
     const a = kopie(); if (!a.da.includes(id)) { a.da.push(id); neuerPlatz = id; } sichern('leute', { liste: l }); setzeAbend(a); zu(); zeige();
   },
-  stand() { const t = $('#st').value.trim(); if (!t && !fotoDaten) return toast('Schreib etwas oder mach ein Foto.'); const a = akte(spiel); a.stand.unshift({ t, at: Date.now(), foto: fotoSichern() }); a.at = Date.now(); sichern(akteId(spiel), a); zu(); zeige(); toast('Stand gespeichert'); },
-  code() { const t = $('#ct').value.trim(), w = $('#cw').value.trim(); if (!t && !fotoDaten) return toast('Mach ein Foto oder tipp das Passwort ein.'); const a = akte(spiel); a.codes.unshift({ id: neuId(), w, t, foto: fotoSichern(), at: Date.now() }); a.at = Date.now(); sichern(akteId(spiel), a); zu(); zeige(); toast('Passwort gespeichert'); },
-  rekord() { const z = $('#rw').value.replace(/[.\s']/g, ''), wer = $('#rn').value.trim(); if (!/^\d{1,15}$/.test(z)) return toast('Bitte nur Ziffern eingeben.'); if (!wer) return; sichern('rekord_' + neuId(), { p: spiel.p, n: spiel.n, wert: +z, wer, at: Date.now(), foto: fotoSichern() }); zu(); zeige(); toast('Highscore eingetragen'); },
-  regel() { const r = Object.assign({}, D.zusatz && D.zusatz.regeln); r[hash(key(spiel))] = { m: $('#gm').value, max: +$('#gx').value, min: +$('#gt').value }; sichern('zusatz', { regeln: r }); zu(); zeige(); toast('Gespeichert'); },
+  rekord(f) { const spiel = finde(f.dataset.k), z = $('#rw').value.replace(/[.\s']/g, ''), wer = $('#rn').value.trim(); if (!/^\d{1,15}$/.test(z)) return toast('Bitte nur Ziffern eingeben.'); if (!wer) return; sichern('rekord_' + neuId(), { p: spiel.p, n: spiel.n, wert: +z, wer, at: Date.now(), foto: fotoSichern() }); zu(); zeige(); toast('Highscore eingetragen'); },
+  regel(f) { const r = Object.assign({}, D.zusatz && D.zusatz.regeln); r[hash(f.dataset.k)] = { m: $('#gm').value, max: +$('#gx').value, min: +$('#gt').value }; sichern('zusatz', { regeln: r }); zu(); zeige(); toast('Gespeichert'); },
   async login(f) {
     const n = $('#ln').value.trim().toLowerCase(), k = f.querySelector('button'); $('#lf').textContent = ''; k.disabled = true;
     try { await auth.signInWithEmailAndPassword(n + '@collect-app.internal', $('#lp').value); } catch (x) { k.disabled = false; $('#lf').textContent = x.code === 'auth/network-request-failed' ? 'Keine Verbindung. Versuch es gleich noch mal.' : x.code === 'auth/too-many-requests' ? 'Zu viele Versuche. Warte ein paar Minuten.' : 'Benutzername oder Passwort stimmt nicht.'; }
@@ -438,7 +413,7 @@ const F = {
 document.addEventListener('click', ev => { if (ev.target.id === 'sheet') return zu(); const b = ev.target.closest('[data-a]'); if (b && !b.disabled && Object.hasOwn(A, b.dataset.a)) A[b.dataset.a](b); });
 document.addEventListener('submit', ev => { ev.preventDefault(); const f = ev.target; if (Object.hasOwn(F, f.dataset.f)) F[f.dataset.f](f); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && (!$('#sheet').hidden || !$('#gross').hidden)) zu(); });
-document.addEventListener('input', ev => { if (ev.target.id === 'suche') { suche = ev.target.value; mehr = 60; $('#regal').innerHTML = regal(); } else if (ev.target.id === 'auswahl') { auswahl = ev.target.value; $('#auswahlListe').innerHTML = auswahlListe(); } });
+document.addEventListener('input', ev => { if (ev.target.id === 'suche') { suche = ev.target.value; mehr = 45; $('#regal').innerHTML = regal(); } });
 document.addEventListener('change', async ev => { if (ev.target.id !== 'foto' || !ev.target.files[0]) return; $('#fotoText').textContent = 'Foto wird verkleinert …'; try { fotoDaten = await fotoLesen(ev.target.files[0]); const v = $('#vorschau'); if (v) { v.src = fotoDaten; v.hidden = false; $('#fotoText').textContent = 'Anderes Foto'; } } catch (x) { if ($('#fotoText')) $('#fotoText').textContent = 'Foto nicht lesbar, anderes wählen'; } });
 
 // ── Start ──
@@ -474,10 +449,10 @@ function gast(id) {
 }
 const gastId = new URLSearchParams(location.search).get('g');
 if (gastId && /^[a-z0-9]{6,40}$/.test(gastId)) gast(gastId);
-else auth.onAuthStateChanged(u => { abo.forEach(f => f()); abo = []; uid = null; D = {}; HABEN = []; geladen = false; spiel = null; if (u) start(u); else loginSeite(); });
+else auth.onAuthStateChanged(u => { abo.forEach(f => f()); abo = []; uid = null; D = {}; HABEN = []; geladen = false; if (u) start(u); else loginSeite(); });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   // COLLECTs Offline-Seite wiederherstellen, falls dessen Service Worker beim ersten Besuch COUCH darunter abgelegt hat
-  caches.keys().then(async ks => { const k = ks.find(x => x.startsWith('collect-shell-')); if (!k) return; const c = await caches.open(k), z = new URL('../index.html', location).href, d = await c.match(z); if (d && (await d.text()).includes('<title>COUCH')) { const f = await fetch(z, { cache: 'reload' }); if (f.ok) await c.put(z, f); } }).catch(() => {});
+  caches.keys().then(async ks => { const k = ks.find(x => x.startsWith('collect-shell-')); if (!k) return; const c = await caches.open(k), z = new URL('../index.html', location).href, d = await c.match(z); if (d && /<title>(COUCH|CLUE)/.test(await d.text())) { const f = await fetch(z, { cache: 'reload' }); if (f.ok) await c.put(z, f); } }).catch(() => {});
 }

@@ -1,8 +1,8 @@
 {
   "id": "/spielesammlung/couch/",
-  "name": "COUCH – Zockerabend und Begleiter",
+  "name": "COUCH – Multiplayer-Spiele finden",
   "short_name": "COUCH",
-  "description": "Spiel auslosen, Punkte zählen, Cheats und Passwörter griffbereit.",
+  "description": "Das passende Spiel für eure Runde finden, auslosen und Punkte zählen.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
