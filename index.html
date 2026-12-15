@@ -346,6 +346,12 @@
 
   /* ── WUNSCHLISTE (v2.37) ── */
   .wish-bar { display: flex; align-items: center; gap: 12px; max-width: 900px; margin: 14px auto 0; padding: 12px 14px; border: 1.5px dashed var(--border); border-radius: var(--radius-lg); background: var(--surface); position: relative; z-index: 1; }
+  .wish-back { flex-shrink: 0; width: 36px; height: 40px; margin: 0 -4px 0 -8px; background: none; border: none; color: var(--text-dim); font-size: 20px; cursor: pointer; }
+  .wish-back:hover { color: var(--text); }
+  /* Einstieg unauffällig am Ende von „Brauchen“ (v2.61) */
+  .wish-entry { text-align: center; padding: 10px 16px 0; position: relative; z-index: 1; }
+  .wish-entry button { background: none; border: none; cursor: pointer; min-height: 44px; padding: 8px 12px; font-family: var(--font-body); font-size: 13px; font-weight: 500; color: var(--text-dim); text-decoration: underline; text-underline-offset: 3px; }
+  .wish-entry button:hover { color: var(--text); }
   .wish-bar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
   .wish-bar-text b { font-family: var(--font-head); font-size: 17px; letter-spacing: 0.5px; }
   .wish-bar-text span { color: var(--text-dim); font-size: 12px; }
@@ -2239,7 +2245,6 @@
 <div class="tab-bar">
   <button class="tab-btn active" data-tab="haben" onclick="switchTab('haben')">Haben</button>
   <button class="tab-btn" data-tab="brauchen" onclick="switchTab('brauchen')">Brauchen</button>
-  <button class="tab-btn" data-tab="wunsch" onclick="switchTab('wunsch')"><span class="tab-long">Wunschliste</span><span class="tab-short">Wunsch</span></button>
   <button class="tab-btn" data-tab="check" onclick="switchTab('check')">Check</button>
   <button class="tab-btn tab-btn-deals" data-tab="deals" onclick="switchTab('deals')">Deals<span class="deal-badge" id="dealBadge" style="display:none"></span></button>
 </div>
@@ -2357,11 +2362,13 @@
 </div>
 
 <div class="wish-bar" id="wishBar" style="display:none">
+  <button class="wish-back" onclick="switchTab('brauchen')" title="Zurück zu Brauchen" aria-label="Zurück zu Brauchen"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="wish-bar-text"><b><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13"/><path d="M12 7C10 3 7 4 8 6.5 8.6 7 12 7 12 7zM12 7c2-4 5-3 4-.5-.6.5-4 .5-4 .5z"/></svg> Wunschliste</b><span id="wishBarSub">Für Geburtstag &amp; Weihnachten – mit Direktlink zum Angebot.</span></div>
   <button class="wish-share-btn" onclick="openWishShare()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg> Teilen</button>
 </div>
 <div class="platform-grid" id="platformGrid"></div>
 <div class="content" id="gameContent"></div>
+<div class="wish-entry" id="wishEntry" style="display:none"><button onclick="switchTab('wunsch');window.scrollTo(0,0)">Wunschliste<span id="wishEntryCount"></span></button></div>
 <div class="search-results-box" id="searchResultsBox" style="display:none"></div>
 
 <footer>
@@ -2991,6 +2998,7 @@ const platformOrder = [
 ];
 
 function renderPlatformButtons() {
+  updateWishEntry();
   const tabData = getTabData();
   const grid = document.getElementById('platformGrid');
   grid.innerHTML = '';
@@ -3761,11 +3769,12 @@ function switchTab(tab) {
   // Tab button styles
   document.querySelectorAll('.tab-btn').forEach(function(b) {
     b.classList.remove('active','check-active');
-    if (b.dataset.tab !== tab) return;
+    if (b.dataset.tab !== (tab === 'wunsch' ? 'brauchen' : tab)) return;   // Wunschliste liegt unter „Brauchen“
     b.classList.add(tab === 'check' || tab === 'deals' ? 'check-active' : 'active');
   });
   document.getElementById('wishBar').style.display = tab === 'wunsch' ? 'flex' : 'none';
   if (tab === 'wunsch') updateWishBar();
+  updateWishEntry();
 
   const isDeals = tab === 'deals';
   const isCheck = tab === 'check' || isDeals;   // Werkzeug-Tabs: ohne Suche/Hinzufügen
@@ -4608,8 +4617,8 @@ document.addEventListener('keydown', function(e) {
 
 // ── Tabs per Wischen wechseln (mobil, v2.20) – Inhalt folgt dem Finger ──────
 (function() {
-  const ORDER = ['haben', 'brauchen', 'wunsch', 'check', 'deals'];
-  const PANES = ['#wishBar', '.search-wrap', '.add-bar', '#addForm', '#checkBox', '#dealsBox', '#platformGrid', '#gameContent', '#searchResultsBox', 'footer'];
+  const ORDER = ['haben', 'brauchen', 'check', 'deals'];
+  const PANES = ['#wishBar', '.search-wrap', '.add-bar', '#addForm', '#checkBox', '#dealsBox', '#platformGrid', '#gameContent', '#wishEntry', '#searchResultsBox', 'footer'];
   let sx = 0, sy = 0, st = 0, state = 'none', panes = [], dx = 0, W = 0, busy = false;
   function hScrollable(el) {
     for (; el && el !== document.body; el = el.parentElement) {
@@ -4643,6 +4652,7 @@ document.addEventListener('keydown', function(e) {
     list.forEach(function(el) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; el.style.willChange = ''; });
   }
   function neighbor(dir) {   // dir: +1 = nach links gewischt → nächster Tab
+    if (currentTab === 'wunsch') return dir > 0 ? 'check' : 'brauchen';
     const i = ORDER.indexOf(currentTab), n = i + dir;
     return (i >= 0 && n >= 0 && n < ORDER.length) ? ORDER[n] : null;
   }
@@ -6066,7 +6076,7 @@ function renderLoans() {
   </div>
 </div>
 
-<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.60</div>
+<div style="text-align:center;padding:12px 0 20px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;color:#333;position:relative;z-index:1">v2.61</div>
 
 <div id="offlinePill">OFFLINE</div>
 
@@ -6816,7 +6826,7 @@ function exportBackup() {
   const payload = {
     app: 'COLLECT',
     format: 1,
-    appVersion: 'v2.60',
+    appVersion: 'v2.61',
     exportedAt: new Date().toISOString(),
     displayName: currentUserData.displayName || '',
     data: currentUserData.data,
@@ -8014,13 +8024,20 @@ function saveWishLink() {
 }
 function removeWishLink() { setWishLink(''); }
 
+function updateWishEntry() {
+  const el = document.getElementById('wishEntry'); if (!el) return;
+  el.style.display = currentTab === 'brauchen' ? '' : 'none';
+  const w = (data && data.Wunschliste) || {};
+  const n = Object.keys(w).reduce(function(s, p) { return s + (w[p] || []).filter(Boolean).length; }, 0);
+  document.getElementById('wishEntryCount').textContent = n ? ' (' + n + ')' : '';
+}
 function updateWishBar() {
   const el = document.getElementById('wishBarSub'); if (!el) return;
   const w = (data && data.Wunschliste) || {};
   let n = 0, withLink = 0;
   Object.keys(w).forEach(function(p) { (w[p] || []).forEach(function(g) { if (!g) return; n++; if (wishLinkOf(p, g)) withLink++; }); });
   el.textContent = !n ? 'Für Geburtstag & Weihnachten – mit Direktlink zum Angebot.'
-    : n + ' Wunsch' + (n === 1 ? '' : 'e') + ' · ' + withLink + ' mit Link' + (wishShareId() ? ' · öffentlich geteilt' : '');
+    : n + (n === 1 ? ' Wunsch' : ' Wünsche') + ' · ' + withLink + ' mit Link' + (wishShareId() ? ' · öffentlich geteilt' : '');
 }
 
 // Öffentlicher Link: eigenes Dokument in „shares“, enthält nur die Wunschliste
