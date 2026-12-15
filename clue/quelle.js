@@ -54,26 +54,27 @@ const Wiki = (() => {
   // Inhaltsverzeichnis: Seiten unter „Walkthrough“ und „Appendices“ in Reihenfolge
   function verzeichnis(html, spiel) {
     const d = new DOMParser().parseFromString(html, 'text/html'); d.querySelectorAll('.header_nav').forEach(x => x.remove());
-    const w = [], x = []; let wo = '', da = new Set();
+    const w = [], x = []; let wo = '', offen = 0, da = new Set(); const hatWeg = [...d.querySelectorAll('.toc_h2')].some(k => /walkthrough/i.test(k.textContent));
     d.querySelectorAll('.toc_h2,a').forEach(k => {
-      if (k.matches('.toc_h2')) { const t = text(k).toLowerCase(); wo = /append/.test(t) ? 'x' : /gameplay|getting started|basics|introduction/.test(t) ? 'g' : 'w'; return; }
+      if (k.matches('.toc_h2')) { const t = text(k).toLowerCase(); wo = /append/.test(t) ? 'x' : /gameplay|getting started|basics|introduction/.test(t) ? 'g' : hatWeg && !/walkthrough/.test(t) ? 'x' : 'w'; return; }
+      if (k.classList.contains('new') && wo === 'w' && !k.closest('.toc_h2')) { offen++; return; }
       if (k.closest('.toc_h2') || k.classList.contains('new') || !k.title || !wo || wo === 'g') return;
       const t = k.title.split('#')[0]; if (!t.startsWith(spiel + '/') || da.has(t) || /\/(Table of Contents|Walkthrough|Controls|Gameplay|Credits|Version differences)$/i.test(t)) return;
       da.add(t); (wo === 'x' ? x : w).push([t, text(k) || t.split('/').pop()]);
     });
-    return { w, x };
+    return { w, x, offen };
   }
   const lies = async t => { const r = await hol('action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(t), 25000); return r.parse ? r.parse : null; };
   async function hole(spiel, melde, gestoppt) {
     let g = spiel, toc = await lies(g + '/Table of Contents');
     if (!toc) { const s = await lies(g); if (!s) return null; if (s.title !== g) { g = s.title.split('/')[0]; toc = await lies(g + '/Table of Contents'); } }
-    let { w, x } = toc ? verzeichnis(toc.text, g) : { w: [], x: [] };
+    const { w, x, offen } = toc ? verzeichnis(toc.text, g) : { w: [], x: [], offen: 0 };
     const teil = (t, k) => [t, k];
     if (!w.length) for (const p of [g + '/Walkthrough', g]) {
       const s = await lies(p); if (!s) continue; const z = seite(s.text);
       if (z.join('').length < 900) continue;
       const kap = []; let a = [p === g ? 'Überblick' : 'Los geht es', []]; z.forEach(y => { if (y.startsWith('## ')) { if (a[1].length) kap.push(a); a = [y.slice(3), []]; } else a[1].push(y); }); if (a[1].length) kap.push(a);
-      if (p !== g || kap.length > 2) { const teile = kap.slice(0, 80).map(y => teil(y[0], y[1])); return { spiel: g, url: url(p), loesung: teile, extra: [] }; }
+      if (p !== g || kap.length > 2) { const teile = kap.slice(0, 80).map(y => teil(y[0], y[1])); return { spiel: g, url: url(p), loesung: teile, extra: [], luecken: 0 }; }
     }
     const alle = w.map(y => ['w', ...y]).concat(x.map(y => ['x', ...y])).slice(0, 90), erg = Array(alle.length); let i = 0, fertig = 0, fehler = 0;
     const lauf = async () => { while (i < alle.length && !(gestoppt && gestoppt())) { const j = i++; try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e) { try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e2) { fehler++; } } melde && melde(++fertig, alle.length); } };
@@ -81,9 +82,10 @@ const Wiki = (() => {
     const los = [], ext = []; let gross = 0, gekuerzt = false;
     alle.forEach((y, j) => { const z = erg[j]; if (!z || z.join('').length < 80) return; const b = new Blob([JSON.stringify(z)]).size; if (gross + b > 850000) { gekuerzt = true; return; } gross += b; (y[0] === 'w' ? los : ext).push(teil(y[2], z)); });
     if (!los.length && !ext.length) return null;
-    return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: alle.length - los.length - ext.length };
+    return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: offen + w.length - los.length };
   }
-  return { titel, suche, hole, url, norm: n };
+  const umfang = async t => { const s = await lies(t + '/Table of Contents'); if (!s) return null; const v = verzeichnis(s.text, s.title.split('/')[0]); return [v.w.length, v.x.length, v.offen]; };
+  return { titel, suche, hole, umfang, url, norm: n };
 })();
 
 // Antwort von Claude (oder einer anderen KI) einlesen. Zeilen: KAPITEL: / - Schritt / BOSS: / TIPP: Name | Text / QUELLE:

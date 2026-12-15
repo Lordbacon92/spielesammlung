@@ -1,6 +1,6 @@
 // CLUE – Lösungen, Cheats und Notizen. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.0';
+const VERSION = 'v1.1';
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
 let spiel = null, tab = '', suche = '', suchSpiel = '', filterP = '', mehr = 30, ziel = '';
 firebase.initializeApp({
@@ -113,7 +113,17 @@ const hilfen = g => { const n = norm(sauber(g.n)); return GUIDES.filter(x => x.z
 const cheatsFuer = g => { const n = norm(sauber(g.n)), c = CHEATS.find(x => x.p === g.p && x.n.test(n) && !(x.not && x.not.test(n))); return c ? c.c : []; };
 const akteId = g => 'spiel_' + hash(key(g));
 const akte = g => Object.assign({ p: g.p, n: g.n, stand: [], codes: [], ok: [], at: 0 }, D[akteId(g)]);
-const teileVon = g => hilfen(g).flatMap(h => h.teile.map((t, i) => ({ id: h.id + '.' + i, t })));
+// Nachgeladene Lösungen: users/{uid}/loesungen/{hash} = { j: JSON }, Übersicht in zocken/loesungen
+const LOES = {}, loesDb = () => db.collection('users').doc(uid).collection('loesungen'), loesMeta = g => ((D.loesungen && D.loesungen.l) || {})[hash(key(g))];
+const geholt = g => { const x = loesMeta(g) && LOES[hash(key(g))]; return x ? x.teile : []; };
+const teileVon = g => hilfen(g).flatMap(h => h.teile.map((t, i) => ({ id: h.id + '.' + i, t }))).concat(geholt(g).map((t, i) => ({ id: t.id, t })));
+async function loesLaden(g) {
+  const h = hash(key(g)), m = loesMeta(g); if (!m || (LOES[h] && LOES[h].at >= m.at)) return false;
+  for (const source of ['cache', 'server']) { try { const s = await loesDb().doc(h).get({ source }); if (s.exists) { const x = JSON.parse(s.data().j); if (x.at >= m.at || source === 'server') { LOES[h] = x; return true; } } } catch (x) { if (source === 'server') console.warn(x); } }
+  return false;
+}
+let alleGeladen = false;
+async function alleLoesungen() { if (alleGeladen) return; alleGeladen = true; let neu = false; for (const g of HABEN) if (loesMeta(g) && await loesLaden(g)) neu = true; if (neu) { indexBauen(); if (!spiel && suche) $('#inhalt').innerHTML = startInhalt(); } }
 const LISTE_HAKEN = /Masken|Tausch|Biggoron|Flaschen|Flöten|Rüstung|Anju|übersehen|Fundorte|Schalter|Ausrüstung/;
 const finde = k => HABEN.find(g => key(g) === k) || (() => { const i = k.indexOf('::'); return { p: k.slice(0, i), n: k.slice(i + 2) }; })();
 
@@ -158,19 +168,17 @@ function startInhalt() {
       (!sp.length && !t ? '<div class="block"><h2>Dazu steht hier noch nichts</h2><p class="leise">Versuch es mit einem einzelnen Wort, zum Beispiel dem Namen des Gegners oder Ortes.</p><a class="knopf" style="margin-top:12px" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=' + encodeURIComponent(suche + ' Komplettlösung') + '">Im Netz suchen</a></div>' : '');
   }
   const neu = Object.keys(D).filter(k => k.startsWith('spiel_')).map(k => D[k]).filter(x => x.at && x.n).sort((a, b) => b.at - a.at).slice(0, 8);
-  const umfang = g => teileVon(g).reduce((n, x) => n + JSON.stringify(x.t.l).length, 0), mit = HABEN.filter(g => hilfen(g).length).sort((a, b) => umfang(b) - umfang(a)), pl = [...new Set(HABEN.map(g => g.p))], alle = HABEN.filter(g => !filterP || g.p === filterP), w = wunsch();
+  const umfang = g => teileVon(g).reduce((n, x) => n + JSON.stringify(x.t.l).length, 0), mit = HABEN.filter(g => hilfen(g).length || loesMeta(g)).sort((a, b) => umfang(b) - umfang(a)), pl = [...new Set(HABEN.map(g => g.p))], alle = HABEN.filter(g => !filterP || g.p === filterP);
   return (neu.length ? '<h2 class="ab">Weiterspielen</h2><div class="weiter">' + neu.map(x => kachel(x, fortschritt(x) || plat(x.p))).join('') + '</div>' : '') +
     (mit.length ? '<h2 class="ab">Mit ausführlicher Hilfe</h2><div class="weiter">' + mit.map(g => kachel(g)).join('') + '</div>' : '') +
     '<h2 class="ab">Alle Spiele</h2><div class="leiste"><button class="chip" data-a="filter" data-v="" aria-pressed="' + !filterP + '">Alle</button>' + pl.map(p => '<button class="chip" data-a="filter" data-v="' + e(p) + '" aria-pressed="' + (filterP === p) + '">' + e(plat(p)) + '</button>').join('') + '</div>' +
     (alle.length ? '<div class="regal" style="margin-top:10px">' + alle.slice(0, mehr).map(g => kachel(g)).join('') + '</div>' : '<p class="leise">Deine Haben-Liste in COLLECT ist leer. Trag dort Spiele ein, dann stehen sie auch hier.</p>') + (alle.length > mehr ? '<button class="knopf" style="margin-top:16px" data-a="mehr">Weitere zeigen</button>' : '') +
-    (w.length ? '<div class="block" style="margin-top:22px"><h2>Deine Wunschliste</h2><p class="leise">Für diese Spiele möchtest du eine Lösung:</p><p style="margin:8px 0">' + w.map(k => e(finde(k).n)).join(', ') + '</p><button class="knopf" data-a="wunschKopieren">Liste kopieren</button></div>' : '') +
     '<p class="fussnote">CLUE ' + VERSION + '<br><button class="textknopf" data-a="abmelden">Abmelden (' + e(ich) + ')</button></p>';
 }
-const wunsch = () => (D.wunsch && D.wunsch.liste) || [];
 const apps = '<nav class="apps" aria-label="Deine Apps"><a href="../">COLLECT</a><a href="../couch/">COUCH</a></nav>';
 const held = (t, u, feld) => '<div class="gewoelbe' + (suche ? ' offen' : '') + '"><div class="kopfzeile"><span class="logo">CLUE</span>' + (feld ? apps : '') + '</div><div class="szene">' + FACKEL + TRUHE + FACKEL + '</div><h1>' + t + '</h1>' + (u ? '<p>' + u + '</p>' : '') + (feld ? '<label class="suche">' + I.lupe + '<input id="suche" type="search" enterkeyhint="search" placeholder="Boss, Ort, Lied oder Spiel" autocomplete="off" aria-label="In allen Spielen suchen" value="' + e(suche) + '"></label>' : '') + '</div>';
 const startSeite = () => held('Wo hängst du fest?', '', true) + '<main class="inhalt" id="inhalt">' + startInhalt() + '</main>';
-function fortschritt(g) { const l = teileVon(g).find(x => x.t.art === 'loesung'); if (!l) return ''; const n = akte(g).ok.filter(x => x.startsWith(l.id + '-')).length; return n ? n + ' von ' + l.t.l.length + ' geschafft' : ''; }
+function fortschritt(g) { const l = teileVon(g).find(x => x.t.art === 'loesung'); if (!l) { const m = loesMeta(g); if (!m || !m.n) return ''; const n = akte(g).ok.filter(x => x.startsWith('q.0-')).length; return n ? n + ' von ' + m.n + ' geschafft' : ''; } const n = akte(g).ok.filter(x => x.startsWith(l.id + '-')).length; return n ? n + ' von ' + l.t.l.length + ' geschafft' : ''; }
 
 // ── Spielseite ──
 function tabsFuer(g) { const t = teileVon(g).map(x => [x.id, x.t.t]); if (cheatsFuer(g).length) t.push(['cheats', 'Cheats']); t.push(['notizen', 'Notizen'], ['netz', 'Mehr']); return t; }
@@ -179,11 +187,12 @@ function teilInhalt(g, id) {
   if (id === 'notizen') return notizen(g, a);
   if (id === 'netz') return netz(g);
   if (id === 'cheats') return '<div class="block"><p class="leise mini">Antippen für die große Ansicht.</p>' + cheatsFuer(g).map((x, i) => '<button class="cheat" id="z' + i + '" data-a="cheatGross" data-i="' + i + '"><b>' + e(x.w) + '</b><small>' + e(x.wo) + '</small>' + (x.k ? tasten(x.k, g.p) : '<span class="tippen">' + e(x.t) + '</span>') + '</button>').join('') + '</div>';
-  const T = teileVon(g).find(x => x.id === id).t, kopf = T.hinweis ? '<p class="leise" style="margin-bottom:12px">' + e(T.hinweis) + '</p>' : '';
+  const T = teileVon(g).find(x => x.id === id).t, kopf = (T.geholt ? herkunft(g) : '') + (T.hinweis ? '<p class="leise" style="margin-bottom:12px">' + e(T.hinweis) + '</p>' : '');
   if (T.art === 'loesung') {
+    const fremd = T.lang === 'en' ? ' lang="en"' : '';
     const n = T.l.filter((x, i) => ok.has(id + '-' + i)).length, dran = T.l.findIndex((x, i) => !ok.has(id + '-' + i));
-    return kopf + '<div class="balken" role="img" aria-label="' + n + ' von ' + T.l.length + ' Kapiteln geschafft"><i style="width:' + Math.round(n / T.l.length * 100) + '%"></i></div><p class="leise mini" style="margin:6px 0 12px">' + (n === T.l.length ? 'Durchgespielt. Respekt.' : n + ' von ' + T.l.length + ' Kapiteln geschafft') + '</p>' +
-      T.l.map((k, i) => { const f = ok.has(id + '-' + i); return '<details class="kapitel' + (f ? ' fertig' : '') + '" id="z' + i + '"' + (i === dran || ziel === String(i) ? ' open' : '') + '><summary><span class="nr">' + (f ? I.haken : i + 1) + '</span><span>' + e(k[0]) + (i === dran && n ? '<small>Hier geht es weiter</small>' : '') + '</span></summary><div><ul>' + k[1].map(s => '<li>' + e(s) + '</li>').join('') + '</ul>' + (k[2] ? '<div class="boss"><b>Boss</b>' + e(k[2]) + '</div>' : '') + '<button class="knopf" data-a="haken" data-id="' + id + '-' + i + '">' + (f ? 'Doch noch nicht geschafft' : 'Geschafft') + '</button></div></details>'; }).join('');
+    return kopf + (T.lose ? '' : '<div class="balken" role="img" aria-label="' + n + ' von ' + T.l.length + ' Kapiteln geschafft"><i style="width:' + Math.round(n / T.l.length * 100) + '%"></i></div><p class="leise mini" style="margin:6px 0 12px">' + (n === T.l.length ? 'Durchgespielt. Respekt.' : n + ' von ' + T.l.length + ' Kapiteln geschafft') + '</p>') +
+      T.l.map((k, i) => { const f = ok.has(id + '-' + i); return '<details' + fremd + ' class="kapitel' + (f ? ' fertig' : '') + '" id="z' + i + '"' + ((i === dran && !T.lose) || ziel === String(i) ? ' open' : '') + '><summary><span class="nr">' + (f ? I.haken : i + 1) + '</span><span>' + e(k[0]) + (i === dran && n ? '<small>Hier geht es weiter</small>' : '') + '</span></summary><div><ul>' + k[1].map(s => s.startsWith('## ') ? '<li class="zw">' + e(s.slice(3)) + '</li>' : '<li>' + e(s) + '</li>').join('') + '</ul>' + (k[2] ? '<div class="boss"><b>Boss</b>' + e(k[2]) + '</div>' : '') + (T.lose ? '' : '<button class="knopf" data-a="haken" data-id="' + id + '-' + i + '">' + (f ? 'Doch noch nicht geschafft' : 'Geschafft') + '</button>') + '</div></details>'; }).join('');
   }
   if (T.art === 'lieder' || T.art === 'tasten') return kopf + '<div class="block">' + T.l.map((x, i) => '<button class="cheat" id="z' + i + '" data-a="liedGross" data-t="' + id + '" data-i="' + i + '"><b>' + e(x[0]) + '</b>' + (x[1] ? tasten(x[1], g.p) : '') + '<small style="margin:9px 0 0">' + e(x[2]) + '</small>' + (x[3] ? '<small class="wo">' + e(x[3]) + '</small>' : '') + '</button>').join('') + '</div>';
   if (T.art === 'tabelle') return kopf + '<div class="block tab"><table><thead><tr>' + T.kopf.map(x => '<th scope="col">' + e(x) + '</th>').join('') + '</tr></thead><tbody>' + T.l.map((z, i) => '<tr id="z' + i + '">' + z.map((x, j) => j ? '<td>' + e(x) + '</td>' : '<th scope="row">' + e(x) + '</th>').join('') + '</tr>').join('') + '</tbody></table></div>';
@@ -196,9 +205,62 @@ function notizen(g, a) {
     (s ? '<details style="margin-top:8px"><summary class="textknopf" style="cursor:pointer">Alle Einträge</summary>' + a.stand.map((x, i) => '<div class="eintrag"><div>' + e(x.t || 'Foto') + '<small>' + datum(x.at) + '</small></div><button class="weg" data-a="standWeg" data-i="' + i + '" aria-label="Eintrag löschen">' + I.muell + '</button></div>').join('') + '</details>' : '') + '</div>' +
     '<div class="block"><h2>Meine Passwörter</h2>' + (a.codes.length ? '<div>' + a.codes.map(x => '<div class="eintrag"><div><button data-a="codeGross" data-id="' + e(x.id) + '" style="text-align:left;padding:0"><b>' + e(x.w || 'Ohne Titel') + '</b>' + (x.t ? '<br><span class="tippen">' + e(x.t) + '</span>' : '<br><span class="leise">Foto, zum Ansehen tippen</span>') + '</button></div><button class="weg" data-a="codeWeg" data-id="' + e(x.id) + '" aria-label="Passwort löschen">' + I.muell + '</button></div>').join('') + '</div>' : '<p class="leise">Passwort vom Bildschirm abfotografieren oder eintippen. Beim nächsten Mal steht es groß auf dem Handy.</p>') + '<button class="knopf" style="margin-top:12px" data-a="codeNeu">' + I.foto + 'Passwort sichern</button></div>';
 }
+const quellenListe = q => '<ul class="quellen">' + q.map(u => '<li><a target="_blank" rel="noopener noreferrer" href="' + e(u) + '">' + e(u.replace(/^https:\/\/(www\.)?/, '').split('/')[0]) + '</a></li>').join('') + '</ul>';
+function herkunft(g) {
+  const x = LOES[hash(key(g))]; if (!x) return '';
+  const kannDe = x.lang === 'en' && 'Translator' in self;
+  return '<div class="herkunft">' + (x.art === 'wiki' ? 'Von <a target="_blank" rel="noopener noreferrer" href="' + e(x.quellen[0]) + '">StrategyWiki: ' + e(x.spiel) + '</a>, Lizenz <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>, gekürzt' + (x.lang === 'de' ? ' und maschinell übersetzt' : '') + '.' + (x.luecken > 0 ? ' Unvollständig: ' + (x.luecken === 1 ? 'Ein Kapitel fehlt' : x.luecken + ' Kapitel fehlen') + ' dort noch.' : '') : 'Mit KI erstellt und von dir eingefügt, bitte mit Vorsicht genießen.' + (x.quellen.length ? quellenListe(x.quellen) : '')) +
+    (x.lang === 'en' ? '<div class="zwei">' + (kannDe ? '<button class="knopf" data-a="uebersetzen">Auf Deutsch übersetzen</button>' : '<button class="knopf" data-a="claudeFragen">Lieber auf Deutsch</button>') + '</div>' : '') + '</div>';
+}
+function holBlock(g) {
+  const m = loesMeta(g), hat = hilfen(g).length;
+  if (m) return '<div class="block"><h2>Geholte Lösung</h2><p class="leise">Gespeichert am ' + datum(m.at) + ', auf allen deinen Geräten.</p><button class="knopf" style="margin-top:12px" data-a="loesungSuchen">Neu suchen</button><button class="knopf" data-a="claudeFragen">Auf Deutsch mit Claude</button><button class="textknopf" data-a="loesungWeg">Lösung löschen</button></div>';
+  return '<div class="block"><h2>' + (hat ? 'Noch mehr Hilfe holen' : 'Noch keine Lösung hier') + '</h2><p class="leise">CLUE sucht im Netz und trägt die Lösung hier ein. Danach ist sie durchsuchbar und auf allen deinen Geräten da.</p><button class="knopf haupt" style="margin-top:12px" data-a="loesungSuchen">' + I.lupe + 'Lösung suchen</button><button class="knopf" data-a="claudeFragen">Auf Deutsch mit Claude</button></div>';
+}
+// ── Lösung holen ──
+let holLauf = 0;
+async function loesSpeichern(g, x) {
+  const h = hash(key(g)); x.at = Date.now();
+  const alt = akte(g), ok = alt.ok.filter(i => !i.startsWith('q.')); LOES[h] = x;
+  const l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); const los = x.teile.find(t => t.id === 'q.0'); l[h] = { at: x.at, n: los ? los.l.length : 0, p: g.p, s: g.n };
+  // Erst der Inhalt, dann der Eintrag in der Übersicht. Ohne Netz liefert Firestore später nach
+  const j = JSON.stringify(x); if (new Blob([j]).size > 1000000) throw Error('zu groß');
+  loesDb().doc(h).set({ j }).catch(fehler); sichern('loesungen', { l });
+  if (ok.length !== alt.ok.length) { alt.ok = ok; sichern(akteId(g), alt); }
+  indexBauen();
+}
+async function holen(g, titel) {
+  const lauf = ++holLauf, weg = () => lauf !== holLauf || $('#sheet').hidden;
+  blatt('<h2>Lösung wird geholt</h2><p class="leise" id="holText" role="status" style="margin:8px 0 12px">' + e(titel) + '</p><div class="balken"><i id="holBalken" style="width:4%"></i></div><button class="knopf" style="margin-top:16px" data-a="zu">Abbrechen</button>');
+  let r; try { r = await Wiki.hole(titel, (a, b) => { if (weg()) return; $('#holText').textContent = 'Kapitel ' + a + ' von ' + b; $('#holBalken').style.width = Math.round(a / b * 100) + '%'; }, weg); } catch (x) { console.warn(x); if (!weg()) holFehler(); return; }
+  if (weg()) return;
+  if (!r) return nichtsGefunden(g, 'Zu „' + titel + '“ gibt es dort noch keine ausgearbeitete Lösung.');
+  const teile = []; if (r.loesung.length) teile.push({ id: 'q.0', art: 'loesung', t: 'Lösung', lang: 'en', geholt: 1, l: r.loesung }); if (r.extra.length) teile.push({ id: 'q.1', art: 'loesung', t: 'Extras', lang: 'en', geholt: 1, l: r.extra, lose: 1 });
+  try { await loesSpeichern(g, { art: 'wiki', lang: 'en', spiel: r.spiel, quellen: [r.url], luecken: r.luecken || 0, teile }); } catch (x) { console.warn(x); return nichtsGefunden(g, 'Diese Lösung ist zu groß zum Speichern.'); }
+  zu(); tab = teile[0].id; suchSpiel = ''; zeige(); scrollTo(0, 0); toast(r.fehler ? 'Gespeichert, ' + r.fehler + ' Seiten fehlen' : 'Lösung gespeichert');
+}
+const holFehler = () => blatt('<h2>Keine Verbindung zu StrategyWiki</h2><p class="leise" style="margin:8px 0 12px">Prüf dein Netz. Auch ein Werbeblocker oder privates DNS kann die Seite sperren.</p><button class="knopf haupt" data-a="loesungSuchen">Noch mal versuchen</button><button class="knopf" data-a="claudeFragen">Auf Deutsch mit Claude</button>');
+const nichtsGefunden = (g, t) => blatt('<h2>Nichts Passendes gefunden</h2><p class="leise" style="margin:8px 0 12px">' + e(t) + '</p><button class="knopf haupt" data-a="claudeFragen">Auf Deutsch mit Claude</button><form data-f="holSuche"><label for="hq">Oder unter anderem Namen suchen, am besten englisch</label><input class="feld" id="hq" maxlength="80" autocomplete="off" value="' + e(Wiki.titel(g.n)) + '"><button class="knopf" style="margin-top:10px">Suchen</button></form>');
+async function holSuchen(g, q) {
+  const lauf = ++holLauf; blatt('<h2>Ich suche …</h2><p class="leise" role="status" style="margin-top:8px">' + e(q) + '</p>');
+  let s; try { s = await Wiki.suche(q); } catch (x) { console.warn(x); if (lauf === holLauf && !$('#sheet').hidden) holFehler(); return; }
+  if (lauf !== holLauf || $('#sheet').hidden) return;
+  if (s.length && s[0].genau) return holen(g, s[0].t);
+  if (!s.length) return nichtsGefunden(g, 'Unter „' + q + '“ steht dort nichts.');
+  blatt('<h2>Welches Spiel ist es?</h2><div class="links" style="margin-top:12px">' + s.map(x => '<button class="knopf" data-a="holen" data-v="' + e(x.t) + '">' + e(x.t) + '</button>').join('') + '</div><button class="textknopf" data-a="keinsDavon">Keins davon</button>');
+}
+async function uebersetze(g) {
+  const h = hash(key(g)), x = JSON.parse(JSON.stringify(LOES[h])), lauf = ++holLauf, weg = () => lauf !== holLauf || $('#sheet').hidden;
+  blatt('<h2>Wird übersetzt</h2><p class="leise" id="holText" role="status" style="margin:8px 0 12px">Beim ersten Mal lädt der Browser ein Sprachpaket. Das kann etwas dauern.</p><div class="balken"><i id="holBalken" style="width:3%"></i></div><button class="knopf" style="margin-top:16px" data-a="zu">Abbrechen</button>');
+  try {
+    const T = await Translator.create({ sourceLanguage: 'en', targetLanguage: 'de' }), ges = x.teile.reduce((n, t) => n + t.l.length, 0); let n = 0;
+    for (const t of x.teile) { for (const k of t.l) { if (weg()) return; k[0] = await T.translate(k[0]); for (let i = 0; i < k[1].length; i++) { const z = k[1][i]; k[1][i] = z.startsWith('## ') ? '## ' + await T.translate(z.slice(3)) : await T.translate(z); if (weg()) return; } n++; $('#holBalken').style.width = Math.round(n / ges * 100) + '%'; $('#holText').textContent = 'Kapitel ' + n + ' von ' + ges; } t.lang = 'de'; }
+    x.lang = 'de'; await loesSpeichern(g, x); zu(); zeige(); toast('Auf Deutsch gespeichert');
+  } catch (y) { console.warn(y); if (!weg()) blatt('<h2>Übersetzen klappt hier nicht</h2><p class="leise" style="margin:8px 0 12px">Dieser Browser hat kein Sprachpaket dafür. Hol dir die Lösung stattdessen auf Deutsch über Claude.</p><button class="knopf haupt" data-a="claudeFragen">Auf Deutsch mit Claude</button>'); }
+}
 function netz(g) {
-  const q = encodeURIComponent(sauber(g.n).replace(/\(.*?\)|\/.*/g, '').trim()), Q = t => 'https://www.google.com/search?q=' + q + '+' + encodeURIComponent(plat(g.p) + ' ' + t), hat = teileVon(g).length, w = wunsch().includes(key(g));
-  return (hat ? '' : '<div class="block"><h2>Noch keine Lösung hier</h2><p class="leise">Setz das Spiel auf deine Wunschliste. Auf der Startseite kannst du die Liste kopieren und Claude geben.</p><button class="knopf ' + (w ? '' : 'haupt') + '" style="margin-top:12px" data-a="wunsch">' + (w ? 'Von der Wunschliste nehmen' : 'Lösung wünschen') + '</button></div>') +
+  const q = encodeURIComponent(sauber(g.n).replace(/\(.*?\)|\/.*/g, '').trim()), Q = t => 'https://www.google.com/search?q=' + q + '+' + encodeURIComponent(plat(g.p) + ' ' + t), quellen = hilfen(g).flatMap(h => h.quellen || []);
+  return holBlock(g) + (quellen.length ? '<div class="block"><h2>Abgeglichen mit</h2>' + quellenListe(quellen) + '</div>' : '') +
     '<div class="block"><h2>Im Netz nachsehen</h2><div class="links">' + [[Q('Komplettlösung'), 'Komplettlösung suchen'], [Q('map'), 'Karten suchen'], [Q('cheats'), 'Cheats suchen'], ['https://strategywiki.org/w/index.php?search=' + q, 'StrategyWiki (englisch)'], ['https://www.youtube.com/results?search_query=' + q + '+' + encodeURIComponent(plat(g.p)) + '+longplay', 'Longplay auf YouTube']].map(x => '<a class="knopf" target="_blank" rel="noopener noreferrer" href="' + x[0] + '">' + x[1] + '</a>').join('') + '</div></div>';
 }
 function spielSeite(g) {
@@ -217,19 +279,26 @@ function zeige() {
   if (spiel && $('#tabs')) { $('#tabs').scrollLeft = x; const b = $('#tabs [aria-pressed="true"]'); if (b) { const r = b.getBoundingClientRect(); if (r.right > innerWidth - 10 || r.left < 10) $('#tabs').scrollLeft += r.left - 16; } }
 }
 function springe() { if (ziel === '') return; const z = document.getElementById('z' + ziel); ziel = ''; if (!z) return; const k = $('.klebe'); scrollTo({ top: z.getBoundingClientRect().top + scrollY - (k ? k.offsetHeight : 0) - 14 }); z.classList.add('blink'); }
-function oeffne(g, t, i) { const neu = !spiel; spiel = g; tab = t || ''; ziel = i == null ? '' : String(i); suchSpiel = ''; if (neu) history.pushState({ s: 1 }, ''); const a = akte(g); a.at = Date.now(); sichern(akteId(g), a); zeige(); if (ziel !== '') springe(); else scrollTo(0, 0); wachBleiben(true); }
+function oeffne(g, t, i) { const neu = !spiel; spiel = g; tab = t || ''; ziel = i == null ? '' : String(i); suchSpiel = ''; if (neu) history.pushState({ s: 1 }, ''); const a = akte(g); a.at = Date.now(); sichern(akteId(g), a); const auf = () => { zeige(); if (ziel !== '') springe(); else scrollTo(0, 0); }; if (loesMeta(g) && !LOES[hash(key(g))]) loesLaden(g).then(x => { if (x) { indexBauen(); if (spiel === g && $('#sheet').hidden) { tab = t || ''; ziel = i == null ? '' : String(i); auf(); } } }); auf(); wachBleiben(true); }
 window.addEventListener('popstate', () => { if (!$('#sheet').hidden || !$('#gross').hidden) { zu(); if (spiel) history.pushState({ s: 1 }, ''); } else if (spiel) { spiel = null; wachBleiben(false); zeige(); scrollTo(0, 0); } });
 let frageJa = null; function frage(t, u, ja, f) { frageJa = f; blatt('<h2>' + e(t) + '</h2><p class="leise" style="margin:8px 0 6px">' + e(u) + '</p><button class="knopf haupt" data-a="ja">' + e(ja) + '</button><button class="knopf" data-a="zu">Abbrechen</button>'); }
 
 const A = {
+  loesungSuchen() { holSuchen(spiel, Wiki.titel(spiel.n)); }, holen(b) { holen(spiel, b.dataset.v); }, keinsDavon() { nichtsGefunden(spiel, 'Such unter einem anderen Namen oder frag Claude.'); }, uebersetzen() { uebersetze(spiel); },
+  loesungWeg() { const g = spiel; frage('Lösung löschen?', 'Du kannst sie jederzeit neu suchen. Deine Notizen bleiben.', 'Löschen', () => { const h = hash(key(g)), l = Object.assign({}, D.loesungen.l); delete l[h]; delete LOES[h]; loesDb().doc(h).delete().catch(fehler); sichern('loesungen', { l }); indexBauen(); zeige(); }); },
+  claudeFragen() {
+    holLauf++; const t = frageText(sauber(spiel.n).replace(/\((OVP|Big Box|Steelbook)\)/gi, '').trim(), plat(spiel.p));
+    blatt('<h2>Auf Deutsch mit Claude</h2><p class="leise" style="margin:8px 0 12px"><b>1.</b> Tippen: Die Frage wird kopiert und Claude öffnet sich. Falls das Feld dort leer ist, einfach einfügen und abschicken.</p><a class="knopf haupt" data-a="frageKopieren" target="_blank" rel="noopener noreferrer" href="https://claude.ai/new?q=' + encodeURIComponent(t) + '">Claude fragen</a><button class="textknopf" data-a="frageKopieren">Nur kopieren, für eine andere KI</button><form data-f="antwort"><label for="aw"><b>2.</b> Antwort dort kopieren und hier einfügen</label><textarea class="feld" id="aw" style="min-height:110px" placeholder="KAPITEL: …"></textarea><button type="button" class="knopf" style="margin-top:10px" data-a="einfuegen">Aus der Zwischenablage einfügen</button><button class="knopf haupt">Lösung speichern</button></form>');
+    $('#sheet').dataset.frage = t;
+  },
+  frageKopieren() { const t = $('#sheet').dataset.frage; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Frage kopiert'), () => toast('Kopieren hat nicht geklappt.')); },
+  async einfuegen() { try { const t = await navigator.clipboard.readText(); $('#aw').value = t; if (!antwortLesen(t)) toast('Das ist noch nicht die Antwort von Claude.'); } catch (x) { $('#aw').focus(); toast('Halt das Feld gedrückt und tipp auf Einfügen.'); } },
   zu, ja() { const f = frageJa; zu(); if (f) f(); },
   oeffnen(b) { oeffne(finde(b.dataset.k)); }, zurueck() { history.back(); },
   zum(b) { oeffne(finde(b.dataset.k), b.dataset.t, b.dataset.i === '' ? null : b.dataset.i); },
   tab(b) { tab = b.dataset.v; suchSpiel = ''; zeige(); const k = $('.spielkopf').offsetHeight; if (scrollY > k) scrollTo(0, k); },
   filter(b) { const x = b.parentNode.scrollLeft; filterP = b.dataset.v; mehr = 30; $('#inhalt').innerHTML = startInhalt(); $('.leiste').scrollLeft = x; }, mehr() { mehr += 45; $('#inhalt').innerHTML = startInhalt(); },
   haken(b) { const a = akte(spiel), i = b.dataset.id, y = scrollY, an = !a.ok.includes(i); a.ok = an ? a.ok.concat(i) : a.ok.filter(x => x !== i); a.at = Date.now(); sichern(akteId(spiel), a); zeige(); scrollTo(0, y); if (b.classList.contains('knopf') && an) { const n = document.querySelector('.kapitel[open]:not(.fertig)'); if (n) { const k = $('.klebe'); scrollTo({ top: n.getBoundingClientRect().top + scrollY - k.offsetHeight - 14, behavior: 'smooth' }); } } },
-  wunsch() { const k = key(spiel), l = wunsch(); sichern('wunsch', { liste: l.includes(k) ? l.filter(x => x !== k) : l.concat(k) }); zeige(); },
-  async wunschKopieren() { const t = 'Bitte ergänze in CLUE Lösungen für: ' + wunsch().map(k => { const g = finde(k); return g.n + ' (' + plat(g.p) + ')'; }).join(', '); try { await navigator.clipboard.writeText(t); toast('Liste kopiert'); } catch (x) { prompt('Zum Kopieren:', t); } },
   cheatGross(b) { const x = cheatsFuer(spiel)[+b.dataset.i]; gross(x.w, x.wo, x.k ? tasten(x.k, spiel.p) : '<span class="tippen">' + e(x.t) + '</span>'); },
   liedGross(b) { const x = teileVon(spiel).find(y => y.id === b.dataset.t).t.l[+b.dataset.i]; if (x[1]) gross(x[0], x[2], tasten(x[1], spiel.p)); },
   standNeu() { fotoDaten = ''; blatt('<h2>Wo bist du gerade?</h2><form data-f="stand"><label for="st">Notiz</label><textarea class="feld" id="st" maxlength="1500" placeholder="Level 21, vor dem Höhleneingang. Erst noch Heiltränke kaufen."></textarea>' + fotoFeld('Foto vom Bildschirm') + '<button class="knopf haupt" style="margin-top:16px">Speichern</button></form>'); $('#st').focus(); },
@@ -241,6 +310,13 @@ const A = {
   abmelden() { frage('Abmelden?', 'Du wirst auch in COLLECT und COUCH abgemeldet.', 'Abmelden', () => auth.signOut()); }
 };
 const F = {
+  holSuche() { const q = $('#hq').value.trim(); if (q) holSuchen(spiel, q); },
+  async antwort() {
+    const x = antwortLesen($('#aw').value); if (!x) return toast('Darin stehen keine Kapitel. Kopier die ganze Antwort.');
+    const teile = []; if (x.loesung.length) teile.push({ id: 'q.0', art: 'loesung', t: 'Lösung', lang: 'de', geholt: 1, l: x.loesung }); if (x.tipps.length) teile.push({ id: 'q.2', art: 'liste', t: 'Tipps', geholt: 1, l: x.tipps });
+    try { await loesSpeichern(spiel, { art: 'ki', lang: 'de', spiel: spiel.n, quellen: x.quellen, teile }); } catch (y) { return toast('Die Antwort ist zu lang zum Speichern.'); }
+    zu(); tab = teile[0].id; suchSpiel = ''; zeige(); scrollTo(0, 0); toast('Lösung gespeichert');
+  },
   stand() { const t = $('#st').value.trim(); if (!t && !fotoDaten) return toast('Schreib etwas oder mach ein Foto.'); const a = akte(spiel); a.stand = [{ t, at: Date.now(), foto: fotoSichern() }].concat(a.stand); a.at = Date.now(); sichern(akteId(spiel), a); zu(); zeige(); toast('Stand gespeichert'); },
   code() { const t = $('#ct').value.trim(), w = $('#cw').value.trim(); if (!t && !fotoDaten) return toast('Mach ein Foto oder tipp das Passwort ein.'); const a = akte(spiel); a.codes = [{ id: neuId(), w, t, foto: fotoSichern(), at: Date.now() }].concat(a.codes); a.at = Date.now(); sichern(akteId(spiel), a); zu(); zeige(); toast('Passwort gespeichert'); },
   async login(f) {
@@ -252,7 +328,7 @@ document.addEventListener('click', ev => { if (ev.target.id === 'sheet') return 
 document.addEventListener('submit', ev => { ev.preventDefault(); const f = ev.target; if (Object.hasOwn(F, f.dataset.f)) F[f.dataset.f](f); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && (!$('#sheet').hidden || !$('#gross').hidden)) zu(); if (ev.key === 'Enter' && /^such/.test(ev.target.id)) ev.target.blur(); });
 document.addEventListener('input', ev => {
-  if (ev.target.id === 'suche') { suche = ev.target.value; mehr = 30; $('.gewoelbe').classList.toggle('offen', !!suche.trim()); $('#inhalt').innerHTML = startInhalt(); }
+  if (ev.target.id === 'suche') { alleLoesungen(); suche = ev.target.value; mehr = 30; $('.gewoelbe').classList.toggle('offen', !!suche.trim()); $('#inhalt').innerHTML = startInhalt(); }
   else if (ev.target.id === 'suchSpiel') { suchSpiel = ev.target.value; $('#inhalt').innerHTML = spielInhalt(spiel); document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', !suchSpiel && b.dataset.v === tab)); const k = $('.spielkopf').offsetHeight; if (scrollY > k) scrollTo(0, k); }
 });
 document.addEventListener('change', async ev => { if (ev.target.id !== 'foto' || !ev.target.files[0]) return; $('#fotoText').textContent = 'Foto wird verkleinert …'; try { fotoDaten = await fotoLesen(ev.target.files[0]); const v = $('#vorschau'); if (v) { v.src = fotoDaten; v.hidden = false; $('#fotoText').textContent = 'Anderes Foto'; } } catch (x) { if ($('#fotoText')) $('#fotoText').textContent = 'Foto nicht lesbar, anderes wählen'; } });

@@ -166,3 +166,11 @@ mark { background: var(--marke); color: inherit; border-radius: 3px; }
 .blink { animation: blink 1.6s ease-out; } @keyframes blink { 0%, 40% { box-shadow: 0 0 0 4px var(--gold); } 100% { box-shadow: 0 0 0 4px transparent; } }
 [data-theme="dark"] .ta.kreuz { background: #43524A; }
 .toast { bottom: calc(24px + env(safe-area-inset-bottom)); } #app { padding-bottom: 30px; } .gross { background: #0C1811; }
+
+/* Nachgeladene Lösungen */
+.kapitel li.zw{list-style:none;margin:14px 0 2px -18px;font-weight:700}
+.herkunft{font-size:15px;line-height:1.45;margin:0 0 14px;opacity:.9}
+.herkunft a,.quellen a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.quellen{margin:6px 0 0;padding-left:18px}.quellen li{padding:5px 0}
+.herkunft .zwei{display:block;margin-top:10px}
+.block > .knopf + .knopf, .sheet .knopf + .knopf { margin-top: 10px; }
