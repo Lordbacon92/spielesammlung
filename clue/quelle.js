@@ -1,0 +1,106 @@
+// CLUE – Lösungen nachladen. Quelle: StrategyWiki (frei lizenziert, ohne Schlüssel abrufbar)
+const Wiki = (() => {
+  const API = 'https://strategywiki.org/w/api.php?format=json&formatversion=2&origin=*&';
+  const n = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’´`]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const ohneThe = s => n(s).replace(/\b(the|a)\b/g, '').replace(/\biii\b/g, '3').replace(/\bii\b/g, '2').replace(/\biv\b/g, '4').replace(/\s+/g, ' ').trim();
+  const url = t => 'https://strategywiki.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_')).replace(/%2F/g, '/').replace(/%3A/g, ':');
+  // Deutsche und verkürzte Titel aus der Sammlung, unter denen dort nichts steht
+  const NAMEN = [
+    [/^(the legend of )?zelda (a )?link to the past/, 'The Legend of Zelda: A Link to the Past'], [/^zelda 2/, 'Zelda II: The Adventure of Link'], [/^(the legend of )?zelda :? ?wind waker|^the legend of zelda wind waker/, 'The Legend of Zelda: The Wind Waker'], [/^zelda (.+)/, (m, o) => 'The Legend of Zelda: ' + o.replace(/^.*?zelda:?\s*/i, '')],
+    [/^baphomets fluch 2/, 'Broken Sword II: The Smoking Mirror'], [/^lylat wars/, 'Star Fox 64'], [/^starwing/, 'Star Fox'], [/^frontschweine|^hogs of war/, 'Hogs of War'], [/^probotector$/, 'Contra'], [/^super probotector/, 'Contra III: The Alien Wars'], [/contra probotector/, 'Contra'],
+    [/^canis canem edit/, 'Bully'], [/^shadow warriors/, 'Ninja Gaiden'], [/^soleil/, 'Crusader of Centy'], [/^illusion of time/, 'Illusion of Gaia'], [/^joshis island|^yoshis island/, "Super Mario World 2: Yoshi's Island"], [/^project zero/, 'Fatal Frame'], [/^fahrenheit/, 'Indigo Prophecy'],
+    [/^command conquer alarmstufe rot|^command and conquer alarmstufe rot/, 'Command & Conquer: Red Alert'], [/^turtles (ii|2)/, 'Teenage Mutant Ninja Turtles II: The Arcade Game'], [/^final fantasy 7/, 'Final Fantasy VII'], [/^final fantasy 9/, 'Final Fantasy IX'], [/^final fantasy 3/, 'Final Fantasy III'], [/^eco the dolphin/, 'Ecco the Dolphin'], [/^sonic$/, 'Sonic the Hedgehog'], [/^sonic (ii|2)/, 'Sonic the Hedgehog 2'],
+    [/^super mario bros (ii|2)$/, 'Super Mario Bros. 2'], [/^super mario bros (iii|3)/, 'Super Mario Bros. 3'], [/^super mario bros$/, 'Super Mario Bros.'], [/^pokemon (rot|blau)/, 'Pokémon Red and Blue'], [/^pokemon gelb/, 'Pokémon Yellow'], [/^pokemon (gold|silber)/, 'Pokémon Gold and Silver'], [/^pokemon kristall/, 'Pokémon Crystal'], [/^pokemon (rubin|saphir)/, 'Pokémon Ruby and Sapphire'], [/^pokemon smaragd/, 'Pokémon Emerald'], [/^pokemon feuerrot/, 'Pokémon FireRed and LeafGreen'], [/^pokemon schwert/, 'Pokémon Sword and Shield'], [/^pokemon purpur/, 'Pokémon Scarlet and Violet'],
+    [/^monkey island 2/, "Monkey Island 2: LeChuck's Revenge"], [/^monkey island/, 'The Secret of Monkey Island'], [/^day of the tentacle/, 'Maniac Mansion: Day of the Tentacle'], [/^indiana jones fate of atlantis/, 'Indiana Jones and the Fate of Atlantis'], [/^legacy of kain blood omen/, 'Blood Omen: Legacy of Kain'], [/^legacy of kain soul reaver/, 'Legacy of Kain: Soul Reaver'], [/^castlevania (iv|4)|^super castlevania/, 'Super Castlevania IV'], [/^castlevania (ii|2)$/, "Castlevania II: Simon's Quest"], [/^castlevania (iii|3)$/, "Castlevania III: Dracula's Curse"],
+    [/^castlevania the new generation/, 'Castlevania: Bloodlines'], [/^crash bandicoot 2/, 'Crash Bandicoot 2: Cortex Strikes Back'], [/^spyro$/, 'Spyro the Dragon'], [/^earthbound/, 'EarthBound'], [/^prince of persia (the )?sands of time/, 'Prince of Persia: The Sands of Time'], [/^oddworld/, "Oddworld: Abe's Oddysee"], [/^tombi 2/, 'Tomba! 2: The Evil Swine Return'], [/^tombi/, 'Tomba!'], [/^resident evil (vii|7)/, 'Resident Evil 7: Biohazard'], [/^resident evil 4/, 'Resident Evil 4'], [/^grand theft auto (.+)/, (m, o) => 'Grand Theft Auto: ' + o.replace(/^grand theft auto:?\s*/i, '').replace(/ platinum/i, '')],
+    [/^star tropics/, 'StarTropics'], [/^dragon warrior 4/, 'Dragon Warrior IV'], [/^kingsfield/, "King's Field"], [/^medievil/, 'MediEvil'], [/^harvest moon/, 'Harvest Moon'], [/^kirbys dream land/, "Kirby's Dream Land"], [/^metroid (ii|2)/, 'Metroid II: Return of Samus'], [/^mickeys magical quest|^magical quest/, 'The Magical Quest Starring Mickey Mouse'], [/^diablo (2|ii)/, 'Diablo II'], [/^warcraft (2|ii)/, 'Warcraft II: Tides of Darkness'], [/^warcraft (3|iii)/, 'Warcraft III: Reign of Chaos'], [/^gothic (2|ii)/, 'Gothic II'], [/^skyrim/, 'The Elder Scrolls V: Skyrim'], [/^morrowind/, 'The Elder Scrolls III: Morrowind']
+  ];
+  function titel(name) {
+    const o = String(name).replace(/\((ovp|big box|steelbook|sealed|repro|ntsc|limited|platinum)[^)]*\)/ig, '').replace(/\s+x\d+$/i, /mega ?man/i.test(name) ? m => m : '').replace(/\s+/g, ' ').trim(), k = n(o);
+    for (const [r, z] of NAMEN) if (r.test(k)) return typeof z === 'function' ? z(k, o) : z;
+    return o;
+  }
+  async function hol(p, ms) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 20000);
+    try { const r = await fetch(API + p, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+  }
+  // Passende Spiele: [{t: Titel, genau: bool}]
+  async function suche(q) {
+    const [a, b] = await Promise.all([hol('action=opensearch&redirects=resolve&limit=15&search=' + encodeURIComponent(q)), hol('action=query&list=search&srlimit=20&srsearch=' + encodeURIComponent(q))]);
+    const alle = [...new Set((a[1] || []).concat(((b.query || {}).search || []).map(x => x.title)).map(t => t.split('/')[0]))].filter(t => !/^(Category|User|Template|Guide|Help|File|StrategyWiki|Talk):/i.test(t));
+    const z = ohneThe(q), w = z.split(' ');
+    return alle.map(t => { const k = ohneThe(t), kw = k.split(' '); return { t, genau: k === z, p: (k === z ? 100 : 0) + w.filter(x => kw.includes(x)).length * 10 / w.length - Math.abs(kw.length - w.length) }; }).filter(x => x.p > 2).sort((x, y) => y.p - x.p).slice(0, 8);
+  }
+  const text = el => el.textContent.replace(/ /g, ' ').replace(/\[edit[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+  function seite(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html'), w = d.querySelector('.mw-parser-output') || d.body;
+    w.querySelectorAll('style,script,link,.header_nav,.nav_box,.noprint,.mw-editsection,.toc,#toc,.navbox,.footer_nav,.ambox,.messagebox,.mbox,.notice,.reference,.thumb,figure,.gallery,sup.reference,audio,video').forEach(x => x.remove());
+    w.querySelectorAll('img').forEach(i => { const a = (i.alt || '').trim(); i.replaceWith(a && a.length < 26 && !/\.(png|gif|jpe?g|svg)/i.test(a) ? ' ' + a + ' ' : ''); });
+    const out = [];
+    (function geh(el) {
+      for (const k of el.children) {
+        const T = k.tagName;
+        if (/^H[2-6]$/.test(T)) { const t = text(k); if (t) out.push('## ' + t); }
+        else if (k.matches('.mw-heading')) { const t = text(k); if (t) out.push('## ' + t); }
+        else if (/^(P|DT|BLOCKQUOTE|PRE)$/.test(T)) { const t = text(k); if (t.length > 2) out.push(t); }
+        else if (/^(LI|DD)$/.test(T)) { const u = [...k.children].filter(x => /^(UL|OL|DL)$/.test(x.tagName)), c = k.cloneNode(true); [...c.children].forEach(x => { if (/^(UL|OL|DL)$/.test(x.tagName)) x.remove(); }); const t = text(c); if (t.length > 2) out.push(t); u.forEach(geh); }
+        else if (T === 'TABLE') { if (k.querySelector('p,li,h3') && k.querySelectorAll('tr').length < 4) geh(k); else [...k.querySelectorAll('tr')].slice(0, 150).forEach(r => { const z = [...r.children].map(text).filter(Boolean).join(' | '); if (z.length > 2) out.push(z); }); }
+        else geh(k);
+      }
+    })(w);
+    while (out.length && out[out.length - 1].startsWith('## ')) out.pop();
+    return out.filter((x, i) => !(x.startsWith('## ') && (out[i + 1] || '## ').startsWith('## ') && i === out.length - 1));
+  }
+  // Inhaltsverzeichnis: Seiten unter „Walkthrough“ und „Appendices“ in Reihenfolge
+  function verzeichnis(html, spiel) {
+    const d = new DOMParser().parseFromString(html, 'text/html'); d.querySelectorAll('.header_nav').forEach(x => x.remove());
+    const w = [], x = []; let wo = '', da = new Set();
+    d.querySelectorAll('.toc_h2,a').forEach(k => {
+      if (k.matches('.toc_h2')) { const t = text(k).toLowerCase(); wo = /append/.test(t) ? 'x' : /gameplay|getting started|basics|introduction/.test(t) ? 'g' : 'w'; return; }
+      if (k.closest('.toc_h2') || k.classList.contains('new') || !k.title || !wo || wo === 'g') return;
+      const t = k.title.split('#')[0]; if (!t.startsWith(spiel + '/') || da.has(t) || /\/(Table of Contents|Walkthrough|Controls|Gameplay|Credits|Version differences)$/i.test(t)) return;
+      da.add(t); (wo === 'x' ? x : w).push([t, text(k) || t.split('/').pop()]);
+    });
+    return { w, x };
+  }
+  const lies = async t => { const r = await hol('action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(t), 25000); return r.parse ? r.parse : null; };
+  async function hole(spiel, melde, gestoppt) {
+    let g = spiel, toc = await lies(g + '/Table of Contents');
+    if (!toc) { const s = await lies(g); if (!s) return null; if (s.title !== g) { g = s.title.split('/')[0]; toc = await lies(g + '/Table of Contents'); } }
+    let { w, x } = toc ? verzeichnis(toc.text, g) : { w: [], x: [] };
+    const teil = (t, k) => [t, k];
+    if (!w.length) for (const p of [g + '/Walkthrough', g]) {
+      const s = await lies(p); if (!s) continue; const z = seite(s.text);
+      if (z.join('').length < 900) continue;
+      const kap = []; let a = [p === g ? 'Überblick' : 'Los geht es', []]; z.forEach(y => { if (y.startsWith('## ')) { if (a[1].length) kap.push(a); a = [y.slice(3), []]; } else a[1].push(y); }); if (a[1].length) kap.push(a);
+      if (p !== g || kap.length > 2) { const teile = kap.slice(0, 80).map(y => teil(y[0], y[1])); return { spiel: g, url: url(p), loesung: teile, extra: [] }; }
+    }
+    const alle = w.map(y => ['w', ...y]).concat(x.map(y => ['x', ...y])).slice(0, 90), erg = Array(alle.length); let i = 0, fertig = 0, fehler = 0;
+    const lauf = async () => { while (i < alle.length && !(gestoppt && gestoppt())) { const j = i++; try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e) { try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e2) { fehler++; } } melde && melde(++fertig, alle.length); } };
+    await Promise.all([lauf(), lauf(), lauf()]);
+    const los = [], ext = []; let gross = 0, gekuerzt = false;
+    alle.forEach((y, j) => { const z = erg[j]; if (!z || z.join('').length < 80) return; const b = new Blob([JSON.stringify(z)]).size; if (gross + b > 850000) { gekuerzt = true; return; } gross += b; (y[0] === 'w' ? los : ext).push(teil(y[2], z)); });
+    if (!los.length && !ext.length) return null;
+    return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: alle.length - los.length - ext.length };
+  }
+  return { titel, suche, hole, url, norm: n };
+})();
+
+// Antwort von Claude (oder einer anderen KI) einlesen. Zeilen: KAPITEL: / - Schritt / BOSS: / TIPP: Name | Text / QUELLE:
+function frageText(name, konsole) {
+  return 'Schreib mir eine Komplettlösung auf Deutsch für das Videospiel „' + name + '“ (' + konsole + '). Nutze die Websuche und gleiche wichtige Angaben wie Codes, Rätsel und Bosse mit mindestens zwei Quellen ab. Erfinde nichts: Was du nicht belegen kannst, lässt du weg. Formuliere in eigenen Worten, nutze die Namen der deutschen Fassung. Hat das Spiel keine Geschichte, gib statt Kapiteln die besten Tipps.\n\n' +
+    'Antworte nur mit einem einzigen Codeblock in genau diesem Format, eine Angabe pro Zeile:\n\nKAPITEL: Name des Abschnitts\n- Schritt\n- Schritt\nBOSS: Name und Taktik\nTIPP: Stichwort | Text\nQUELLE: https://…\n\nAlle Kapitel zuerst, dann 5 bis 15 TIPP-Zeilen (Geheimnisse, Verpassbares, Codes), am Ende die QUELLE-Zeilen. 8 bis 25 Kapitel, je 3 bis 8 kurze Schritte.';
+}
+function antwortLesen(t) {
+  const l = [], tipps = [], q = []; let k = null;
+  String(t).split(/\r?\n/).forEach(z => {
+    z = z.replace(/\*\*/g, '').replace(/^[\s>#`]+/, '').trim(); if (!z) return; let m;
+    if ((m = z.match(/^[-•*]?\s*KAPITEL\s*\d*\s*:\s*(.+)/i))) l.push(k = [m[1].slice(0, 120), []]);
+    else if ((m = z.match(/^[-•*]?\s*BOSS\s*:\s*(.+)/i))) { if (k) k[2] = (k[2] ? k[2] + ' ' : '') + m[1].slice(0, 2000); }
+    else if ((m = z.match(/^[-•*]?\s*TIPP\s*:\s*(.+)/i))) { const i = m[1].indexOf('|'); tipps.push(i > 0 ? [m[1].slice(0, i).trim().slice(0, 120), m[1].slice(i + 1).trim().slice(0, 2000)] : ['Tipp', m[1].slice(0, 2000)]); }
+    else if ((m = z.match(/^[-•*]?\s*QUELLEN?\s*:\s*(.*)/i))) { const u = m[1].match(/https:\/\/[^\s)\]<>"]+/); if (u) q.push(u[0]); }
+    else if ((m = z.match(/^(?:[-•*]|\d+[.)])\s*(.+)/)) && k) k[1].push(m[1].slice(0, 2000));
+  });
+  const voll = l.filter(x => x[1].length || x[2]);
+  return voll.length || tipps.length ? { loesung: voll.slice(0, 80), tipps: tipps.slice(0, 80), quellen: [...new Set(q)].slice(0, 12) } : null;
+}
