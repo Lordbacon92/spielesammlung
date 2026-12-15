@@ -40,7 +40,7 @@ const Wiki = (() => {
   ];
   const wikiFuer = name => { const k = n(titel(name)); return WIKIS.find(w => w[0].test(k)) || null; };
   async function holeWiki(regel, melde, gestoppt) {
-    const api = h => 'https://' + h + '/api.php', M = 160, alle = [], eigen = regel[3] ? await (await fetch('daten/' + regel[3] + '.json')).json() : null;
+    const api = h => 'https://' + h + '/api.php', M = 160, alle = [], eigen = regel[3] ? await (await fetch('daten/' + regel[3] + '.json?v=1.3')).json() : null;
     for (const [reiter, h, was] of regel[2]) {
       const q = was[0] === '^' ? 'action=query&list=allpages&apnamespace=0&aplimit=200&apprefix=' + encodeURIComponent(was.slice(1)) : 'action=query&list=categorymembers&cmtype=page&cmnamespace=0&cmlimit=200&cmtitle=' + encodeURIComponent('Category:' + was);
       let z = {}; try { z = (await hol(q, 20000, api(h))).query || {}; } catch (e) { if (!eigen) throw e; } (z.allpages || z.categorymembers || []).forEach(p => alle.push({ reiter, h, t: p.title, kurz: was[0] === '^' ? p.title.split('/').pop() : p.title }));

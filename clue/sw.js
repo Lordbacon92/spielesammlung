@@ -1,5 +1,5 @@
 // CLUE – Offline-Modus. Bei jeder neuen Version hochzählen.
-const CACHE = 'clue-v1.3';
+const CACHE = 'clue-v1.3b';
 const COVER = 'clue-cover';
 const DATEIEN = ['./', 'style.css?v=1.3', 'app.js?v=1.3', 'zelda.js?v=1.3', 'mehr.js?v=1.3', 'raetsel.js?v=1.3', 'cheats.js?v=1.3', 'quelle.js?v=1.3', 'uebersetzen.js?v=1.3', 'manifest.webmanifest', 'icon-192.png',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', '../covers.json'];
