@@ -29,7 +29,7 @@ const Wiki = (() => {
     [/^elden ring$/, 'Elden Ring', [['DLC', 'eldenring.wiki.gg', '^Walkthrough/Shadow'], ['Bosse', F('eldenring'), 'Remembrance bosses']], 'eldenring'],
     [/^elden ring nightreign/, 'Elden Ring Nightreign', [['Nachtfürsten', F('eldenring'), 'Nightlords'], ['Bosse', F('eldenring'), 'Nightreign Bosses']]],
     [/^dark souls (3|iii)/, 'Dark Souls III', [['Bosse', F('darksouls'), 'Dark Souls III: Bosses']], 'ds3'], [/^dark souls (2|ii)/, 'Dark Souls II', [['Bosse', F('darksouls'), 'Dark Souls II: Bosses']], 'ds2'],
-    [/^bloodborne/, 'Bloodborne', [['Bosse', F('bloodborne'), 'Bosses']], 'bloodborne'], [/^sekiro/, 'Sekiro', [['Bosse', F('sekiro-shadows-die-twice'), 'Bosses'], ['Kapitel', F('sekiro-shadows-die-twice'), 'Chapters']]], [/^demons souls/, "Demon's Souls", [['Bosse', F('demonssouls'), 'Bosses']], 'demonssouls'], [/^lies of p/, 'Lies of P', [['Bosse', F('liesofp'), 'Bosses']]],
+    [/^bloodborne/, 'Bloodborne', [['Bosse', F('bloodborne'), 'Bosses']], 'bloodborne'], [/^sekiro/, 'Sekiro', [['Bosse', F('sekiro-shadows-die-twice'), 'Bosses']]], [/^demons souls/, "Demon's Souls", [['Bosse', F('demonssouls'), 'Bosses']], 'demonssouls'], [/^lies of p/, 'Lies of P', [['Bosse', F('liesofp'), 'Bosses']]],
     [/^the witcher 3/, 'The Witcher 3', [['Hauptquests', F('witcher'), 'The Witcher 3 main quests'], ['Nebenquests', F('witcher'), 'The Witcher 3 secondary quests']]], [/^hollow knight$/, 'Hollow Knight', [['Quests', F('hollowknight'), 'Quests (Hollow Knight)'], ['Bosse', F('hollowknight'), 'Bosses (Hollow Knight)']]],
     [/^horizon zero dawn/, 'Horizon Zero Dawn', [['Hauptquests', F('horizon'), 'Horizon Zero Dawn Main Quests'], ['Nebenquests', F('horizon'), 'Horizon Zero Dawn Side Quests']]], [/^horizon forbidden west/, 'Horizon Forbidden West', [['Hauptquests', F('horizon'), 'Horizon Forbidden West Main Quests'], ['Nebenquests', F('horizon'), 'Horizon Forbidden West Side Quests']]],
     [/^kingdom come deliverance 2/, 'Kingdom Come: Deliverance II', [['Hauptquests', F('kingdom-come-deliverance'), 'KCD2: Main quests'], ['Nebenquests', F('kingdom-come-deliverance'), 'KCD2: Side quests']]], [/^hogwarts legacy/, 'Hogwarts Legacy', [['Hauptquests', F('hogwarts-legacy'), 'Main quests'], ['Nebenquests', F('hogwarts-legacy'), 'Side quests'], ['Beziehungen', F('hogwarts-legacy'), 'Relationship quests']]],
@@ -40,7 +40,7 @@ const Wiki = (() => {
   ];
   const wikiFuer = name => { const k = n(titel(name)); return WIKIS.find(w => w[0].test(k)) || null; };
   async function holeWiki(regel, melde, gestoppt) {
-    const api = h => 'https://' + h + '/api.php', M = 160, alle = [], eigen = regel[3] ? await (await fetch('daten/' + regel[3] + '.json?v=1.3')).json() : null;
+    const api = h => 'https://' + h + '/api.php', M = 160, alle = [], eigen = regel[3] ? await (await fetch('daten/' + regel[3] + '.json?v=1.4')).json() : null;
     for (const [reiter, h, was] of regel[2]) {
       const q = was[0] === '^' ? 'action=query&list=allpages&apnamespace=0&aplimit=200&apprefix=' + encodeURIComponent(was.slice(1)) : 'action=query&list=categorymembers&cmtype=page&cmnamespace=0&cmlimit=200&cmtitle=' + encodeURIComponent('Category:' + was);
       let z = {}; try { z = (await hol(q, 20000, api(h))).query || {}; } catch (e) { if (!eigen) throw e; } (z.allpages || z.categorymembers || []).forEach(p => alle.push({ reiter, h, t: p.title, kurz: was[0] === '^' ? p.title.split('/').pop() : p.title }));
@@ -50,7 +50,7 @@ const Wiki = (() => {
     await Promise.all([lauf(), lauf(), lauf(), lauf()]);
     const reiter = []; let gross = 0, weg = alle.length - liste.length;
     if (eigen) [['Durchgang', eigen.loesung]].concat(eigen.extra).forEach(([n2, l]) => { gross += new Blob([JSON.stringify(l)]).size; reiter.push([n2, l, { n: eigen.spiel + ' von ' + eigen.von, u: eigen.urls[0], l: eigen.lizenz }]); });
-    for (const x of liste) { if (!x.z || x.z.join('').length < 120) continue; const b = new Blob([JSON.stringify(x.z)]).size; if (gross + b > 850000) { weg++; continue; } gross += b; let r = reiter.find(y => y[0] === x.reiter); if (!r) reiter.push(r = [x.reiter, [], { n: x.h, u: 'https://' + x.h, l: 'CC BY-SA' }]); r[1].push([x.kurz, x.z]); }
+    for (const x of liste) { if (!x.z || x.z.join('').length < 120) continue; const b = new Blob([JSON.stringify(x.z)]).size; if (gross + b > 700000) { weg++; continue; } gross += b; let r = reiter.find(y => y[0] === x.reiter); if (!r) reiter.push(r = [x.reiter, [], { n: x.h, u: 'https://' + x.h, l: 'CC BY-SA' }]); r[1].push([x.kurz, x.z]); }
     if (!reiter.length) return null;
     return { spiel: regel[1], urls: [...new Set(reiter.map(x => x[2].u))], reiter, fehler, weg };
   }
@@ -64,7 +64,7 @@ const Wiki = (() => {
   const text = el => el.textContent.replace(/ /g, ' ').replace(/\[edit[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   function seite(html) {
     const d = new DOMParser().parseFromString(html, 'text/html'), w = d.querySelector('.mw-parser-output') || d.body;
-    w.querySelectorAll('style,script,link,aside,.portable-infobox,.infobox,.infoboxtable,.header_nav,.nav_box,.noprint,.mw-editsection,.toc,#toc,.navbox,.footer_nav,.ambox,.messagebox,.mbox,.notice,.reference,.thumb,figure,.gallery,sup.reference,audio,video').forEach(x => x.remove());
+    w.querySelectorAll('.hatnote,.dablink,.cquote,.quote,.references,.mw-references-wrap,style,script,link,aside,.portable-infobox,.infobox,.infoboxtable,.header_nav,.nav_box,.noprint,.mw-editsection,.toc,#toc,.navbox,.footer_nav,.ambox,.messagebox,.mbox,.notice,.reference,.thumb,figure,.gallery,sup.reference,audio,video').forEach(x => x.remove());
     w.querySelectorAll('img').forEach(i => { const a = (i.alt || '').trim(); i.replaceWith(a && a.length < 26 && !/\.(png|gif|jpe?g|svg)/i.test(a) ? ' ' + a + ' ' : ''); });
     const out = [];
     (function geh(el) {
@@ -110,7 +110,7 @@ const Wiki = (() => {
     const lauf = async () => { while (i < alle.length && !(gestoppt && gestoppt())) { const j = i++; try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e) { try { const s = await lies(alle[j][1]); if (s) erg[j] = seite(s.text); } catch (e2) { fehler++; } } melde && melde(++fertig, alle.length); } };
     await Promise.all([lauf(), lauf(), lauf()]);
     const los = [], ext = []; let gross = 0, gekuerzt = false;
-    alle.forEach((y, j) => { const z = erg[j]; if (!z || z.join('').length < 80) return; const b = new Blob([JSON.stringify(z)]).size; if (gross + b > 850000) { gekuerzt = true; return; } gross += b; (y[0] === 'w' ? los : ext).push(teil(y[2], z)); });
+    alle.forEach((y, j) => { const z = erg[j]; if (!z || z.join('').length < 80) return; const b = new Blob([JSON.stringify(z)]).size; if (gross + b > 700000) { gekuerzt = true; return; } gross += b; (y[0] === 'w' ? los : ext).push(teil(y[2], z)); });
     if (!los.length && ext.length < 3) return null; // nur Randinfos sind keine Lösung
     return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: offen + w.length - los.length };
   }

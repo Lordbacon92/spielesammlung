@@ -1,7 +1,7 @@
 // CLUE – Offline-Modus. Bei jeder neuen Version hochzählen.
-const CACHE = 'clue-v1.3b';
+const CACHE = 'clue-v1.4';
 const COVER = 'clue-cover';
-const DATEIEN = ['./', 'style.css?v=1.3', 'app.js?v=1.3', 'zelda.js?v=1.3', 'mehr.js?v=1.3', 'raetsel.js?v=1.3', 'cheats.js?v=1.3', 'quelle.js?v=1.3', 'uebersetzen.js?v=1.3', 'manifest.webmanifest', 'icon-192.png',
+const DATEIEN = ['./', 'style.css?v=1.4', 'app.js?v=1.4', 'zelda.js?v=1.4', 'mehr.js?v=1.4', 'raetsel.js?v=1.4', 'cheats.js?v=1.4', 'quelle.js?v=1.4', 'uebersetzen.js?v=1.4', 'manifest.webmanifest', 'icon-192.png',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', '../covers.json'];
 const FREMD = ['app', 'auth', 'firestore'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '-compat.js');
 self.addEventListener('install', e => e.waitUntil((async () => {

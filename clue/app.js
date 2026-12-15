@@ -1,6 +1,6 @@
 // CLUE – Lösungen, Cheats und Notizen. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.3';
+const VERSION = 'v1.4';
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
 let spiel = null, tab = '', suche = '', suchSpiel = '', filterP = '', mehr = 30, ziel = '';
 firebase.initializeApp({
@@ -251,7 +251,7 @@ async function holSuchen(g, q) {
   blatt('<h2>Welches Spiel ist es?</h2><div class="links" style="margin-top:12px">' + s.map(x => '<button class="knopf" data-a="holen" data-v="' + e(x.t) + '">' + e(x.t) + '</button>').join('') + '</div><button class="textknopf" data-a="keinsDavon">Keins davon</button>');
 }
 const dolmOffen = {}, dolmLauf = new Map(); // laufende Übersetzungen: Reiter-Objekt → Kapitel
-function dolmSichern(g) { clearTimeout(dolmOffen[key(g)]); dolmOffen[key(g)] = setTimeout(() => { delete dolmOffen[key(g)]; const h = hash(key(g)), x = LOES[h], l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); if (!x || !l[h]) return; x.at = Date.now(); l[h] = Object.assign({}, l[h], { at: x.at }); const j = JSON.stringify(x); if (new Blob([j]).size > 1000000) return; loesDb().doc(h).set({ j }).catch(fehler); sichern('loesungen', { l }); indexBauen(); }, 3000); }
+function dolmSichern(g) { clearTimeout(dolmOffen[key(g)]); dolmOffen[key(g)] = setTimeout(() => { delete dolmOffen[key(g)]; const h = hash(key(g)), x = LOES[h], l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); if (!x || !l[h]) return; x.at = Date.now(); l[h] = Object.assign({}, l[h], { at: x.at }); const j = JSON.stringify(x); if (new Blob([j]).size > 1000000) return toast('Zu groß zum Speichern. Die Übersetzung gilt nur bis zum Schließen.'); loesDb().doc(h).set({ j }).catch(fehler); sichern('loesungen', { l }); indexBauen(); }, 3000); }
 async function dolmKapitel(g, T, i) {
   if (T.lang !== 'en' || (T.de && T.de[i])) return; const L = dolmLauf.get(T) || new Map(); dolmLauf.set(T, L); if (L.has(i)) return L.get(i);
   const k = T.l[i], p = (async () => { const neu = await Dolm.liste([k[0]].concat(k[1])); k[0] = neu[0]; k[1] = neu.slice(1); (T.de = T.de || {})[i] = 1; if (T.l.every((y, j) => T.de[j])) { T.lang = 'de'; delete T.de; } dolmSichern(g); })();
