@@ -1,6 +1,6 @@
 // COUCH – Multiplayer-Spiele finden und den Zockerabend auswerten. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.3';
+const VERSION = 'v1.4';
 firebase.initializeApp({
   apiKey: 'AIzaSyDOz7P4B5TpbhWTHraxx9T2bNYrGqPHwIs', authDomain: 'collect-spielesammlung.firebaseapp.com',
   projectId: 'collect-spielesammlung', storageBucket: 'collect-spielesammlung.firebasestorage.app',

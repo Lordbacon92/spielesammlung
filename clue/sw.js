@@ -1,7 +1,7 @@
 // CLUE – Offline-Modus. Bei jeder neuen Version hochzählen.
-const CACHE = 'clue-v1.5';
+const CACHE = 'clue-v1.6';
 const COVER = 'clue-cover';
-const DATEIEN = ['./', 'retro.css?v=1.5', 'retro.js?v=1.5', 'style.css?v=1.5', 'app.js?v=1.5', 'zelda.js?v=1.5', 'mehr.js?v=1.5', 'raetsel.js?v=1.5', 'cheats.js?v=1.5', 'quelle.js?v=1.5', 'uebersetzen.js?v=1.5', 'manifest.webmanifest', 'icon-192.png',
+const DATEIEN = ['./', 'retro.css?v=1.6', 'retro.js?v=1.6', 'style.css?v=1.6', 'app.js?v=1.6', 'zelda.js?v=1.6', 'mehr.js?v=1.6', 'raetsel.js?v=1.6', 'cheats.js?v=1.6', 'quelle.js?v=1.6', 'uebersetzen.js?v=1.6', 'manifest.webmanifest', 'icon-192.png',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', 'fonts/dm-mono-latin-400-normal.woff2', '../covers.json'];
 const FREMD = ['app', 'auth', 'firestore'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '-compat.js');
 self.addEventListener('install', e => e.waitUntil((async () => {

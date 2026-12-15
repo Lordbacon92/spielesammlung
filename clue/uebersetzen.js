@@ -8,8 +8,8 @@ const Dolm = (() => {
   const NACH = [[/\b[Bb]onfir(e|es|s)?\b/g, 'Leuchtfeuer'], [/\bChef(s)?\b/g, 'Boss'], [/\bFahren Sie (?=(nach|weiter|zur|zum|in|über|die|den|fort|nur)\b)/g, 'Gehen Sie '], [/\bfahren Sie (?=(nach|weiter|zur|zum|in|über|die|den)\b)/g, 'gehen Sie ']];
   const wende = (s, l) => l.reduce((t, [a, b]) => t.replace(a, b), s);
   async function start() {
-    const u = x => new URL(x, location.href).href, { BatchTranslator } = await import('./uebersetzer/translator.js?v=1.5');
-    const t = new BatchTranslator({ registryUrl: u('uebersetzer/modelle.json?v=1.5'), workerUrl: u('uebersetzer/worker/translator-worker.js'), downloadTimeout: 0, workers: 1 });
+    const u = x => new URL(x, location.href).href, { BatchTranslator } = await import('./uebersetzer/translator.js?v=1.6');
+    const t = new BatchTranslator({ registryUrl: u('uebersetzer/modelle.json?v=1.6'), workerUrl: u('uebersetzer/worker/translator-worker.js'), downloadTimeout: 0, workers: 1 });
     await t.translate({ from: 'en', to: 'de', text: 'Hello.' }); return t;
   }
   const bereit = () => T || (T = start().catch(e => { T = null; throw e; }));
