@@ -1,6 +1,6 @@
-// COUCH v1.1 – Multiplayer-Spiele finden und den Zockerabend auswerten. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
+// COUCH – Multiplayer-Spiele finden und den Zockerabend auswerten. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.2';
+const VERSION = 'v1.3';
 firebase.initializeApp({
   apiKey: 'AIzaSyDOz7P4B5TpbhWTHraxx9T2bNYrGqPHwIs', authDomain: 'collect-spielesammlung.firebaseapp.com',
   projectId: 'collect-spielesammlung', storageBucket: 'collect-spielesammlung.firebasestorage.app',
@@ -282,7 +282,7 @@ function zeige() {
   if (!uid) return;
   if (!geladen) return;
   $('#app').innerHTML = '<div class="konto"><span>' + e(ich) + '</span><button data-a="abmelden">Logout</button></div>' + Retro.kopf +
-    '<nav class="tab-bar" aria-label="Bereiche">' + [['abend', 'Zockerabend'], ['spiele', 'Spiele'], ['rekorde', 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('') + '</nav>' +
+    '<nav class="tab-bar" aria-label="Bereiche">' + [['abend', 'Generator'], ['spiele', 'Spiele'], ['rekorde', 'Rekorde']].map(x => '<button data-a="seite" data-v="' + x[0] + '"' + (seite === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('') + '</nav>' +
     (seite === 'abend' ? abendSeite() : seite === 'spiele' ? spieleSeite() : rekordSeite());
   neuerPlatz = '';
 }
