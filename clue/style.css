@@ -174,3 +174,4 @@ mark { background: var(--marke); color: inherit; border-radius: 3px; }
 .quellen{margin:6px 0 0;padding-left:18px}.quellen li{padding:5px 0}
 .herkunft .zwei{display:block;margin-top:10px}
 .block > .knopf + .knopf, .sheet .knopf + .knopf { margin-top: 10px; }
+.kapitel .dolm { margin: 0 0 8px; }

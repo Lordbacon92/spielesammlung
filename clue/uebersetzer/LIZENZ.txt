@@ -1,0 +1,3 @@
+@browsermt/bergamot-translator 0.4.9, unverändert
+Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/
+Quelltext: https://github.com/browsermt/bergamot-translator

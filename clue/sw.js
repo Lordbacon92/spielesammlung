@@ -1,7 +1,7 @@
 // CLUE – Offline-Modus. Bei jeder neuen Version hochzählen.
-const CACHE = 'clue-v1.2';
+const CACHE = 'clue-v1.3';
 const COVER = 'clue-cover';
-const DATEIEN = ['./', 'style.css?v=1.2', 'app.js?v=1.2', 'zelda.js?v=1.2', 'mehr.js?v=1.2', 'raetsel.js?v=1.2', 'cheats.js?v=1.2', 'quelle.js?v=1.2', 'manifest.webmanifest', 'icon-192.png',
+const DATEIEN = ['./', 'style.css?v=1.3', 'app.js?v=1.3', 'zelda.js?v=1.3', 'mehr.js?v=1.3', 'raetsel.js?v=1.3', 'cheats.js?v=1.3', 'quelle.js?v=1.3', 'uebersetzen.js?v=1.3', 'manifest.webmanifest', 'icon-192.png',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-normal.woff2', '../covers.json'];
 const FREMD = ['app', 'auth', 'firestore'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '-compat.js');
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -20,6 +20,8 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin && u.pathname.endsWith('/index.html') && !u.pathname.includes('/clue/')) return; // COLLECT selbst nicht anfassen
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(x => { if (x.ok) { const k = x.clone(); caches.open(CACHE).then(c => c.put('./', k)); } return x; }).catch(async () => (await caches.open(CACHE)).match('./')));
+  } else if (u.hostname === 'bergamot.s3.amazonaws.com') { // Sprachmodell nur einmal laden
+    e.respondWith((async () => { const c = await caches.open('clue-sprache'), da = await c.match(u.href); if (da) return da; const x = await fetch(r); if (x.ok) c.put(u.href, x.clone()); return x; })());
   } else if (u.hostname === 'images.weserv.nl') {
     e.respondWith((async () => {
       const c = await caches.open(COVER), da = await c.match(r); if (da) return da;

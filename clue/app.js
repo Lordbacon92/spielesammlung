@@ -1,6 +1,6 @@
 // CLUE – Lösungen, Cheats und Notizen. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.2';
+const VERSION = 'v1.3';
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
 let spiel = null, tab = '', suche = '', suchSpiel = '', filterP = '', mehr = 30, ziel = '';
 firebase.initializeApp({
@@ -178,7 +178,7 @@ function startInhalt() {
 const apps = '<nav class="apps" aria-label="Deine Apps"><a href="../">COLLECT</a><a href="../couch/">COUCH</a></nav>';
 const held = (t, u, feld) => '<div class="gewoelbe' + (suche ? ' offen' : '') + '"><div class="kopfzeile"><span class="logo">CLUE</span>' + (feld ? apps : '') + '</div><div class="szene">' + FACKEL + TRUHE + FACKEL + '</div><h1>' + t + '</h1>' + (u ? '<p>' + u + '</p>' : '') + (feld ? '<label class="suche">' + I.lupe + '<input id="suche" type="search" enterkeyhint="search" placeholder="Boss, Ort, Lied oder Spiel" autocomplete="off" aria-label="In allen Spielen suchen" value="' + e(suche) + '"></label>' : '') + '</div>';
 const startSeite = () => held('Wo hängst du fest?', '', true) + '<main class="inhalt" id="inhalt">' + startInhalt() + '</main>';
-function fortschritt(g) { const l = teileVon(g).find(x => x.t.art === 'loesung'); if (!l) { const m = loesMeta(g); if (!m || !m.n) return ''; const n = akte(g).ok.filter(x => x.startsWith('q.0-')).length; return n ? n + ' von ' + m.n + ' geschafft' : ''; } const n = akte(g).ok.filter(x => x.startsWith(l.id + '-')).length; return n ? n + ' von ' + l.t.l.length + ' geschafft' : ''; }
+function fortschritt(g) { const l = teileVon(g).find(x => x.t.art === 'loesung'); if (l && l.t.lose) return ''; if (!l) { const m = loesMeta(g); if (!m || !m.n) return ''; const n = akte(g).ok.filter(x => x.startsWith('q.0-')).length; return n ? n + ' von ' + m.n + ' geschafft' : ''; } const n = akte(g).ok.filter(x => x.startsWith(l.id + '-')).length; return n ? n + ' von ' + l.t.l.length + ' geschafft' : ''; }
 
 // ── Spielseite ──
 function tabsFuer(g) { const t = teileVon(g).map(x => [x.id, x.t.t]); if (cheatsFuer(g).length) t.push(['cheats', 'Cheats']); t.push(['notizen', 'Notizen'], ['netz', 'Mehr']); return t; }
@@ -187,12 +187,11 @@ function teilInhalt(g, id) {
   if (id === 'notizen') return notizen(g, a);
   if (id === 'netz') return netz(g);
   if (id === 'cheats') return '<div class="block"><p class="leise mini">Antippen für die große Ansicht.</p>' + cheatsFuer(g).map((x, i) => '<button class="cheat" id="z' + i + '" data-a="cheatGross" data-i="' + i + '"><b>' + e(x.w) + '</b><small>' + e(x.wo) + '</small>' + (x.k ? tasten(x.k, g.p) : '<span class="tippen">' + e(x.t) + '</span>') + '</button>').join('') + '</div>';
-  const T = teileVon(g).find(x => x.id === id).t, kopf = (T.geholt ? herkunft(g) : '') + (T.hinweis ? '<p class="leise" style="margin-bottom:12px">' + e(T.hinweis) + '</p>' : '');
+  const T = teileVon(g).find(x => x.id === id).t, kopf = (T.geholt ? herkunft(g, T) : '') + (T.hinweis ? '<p class="leise" style="margin-bottom:12px">' + e(T.hinweis) + '</p>' : '');
   if (T.art === 'loesung') {
-    const fremd = T.lang === 'en' ? ' lang="en"' : '';
-    const n = T.l.filter((x, i) => ok.has(id + '-' + i)).length, dran = T.l.findIndex((x, i) => !ok.has(id + '-' + i));
+        const n = T.l.filter((x, i) => ok.has(id + '-' + i)).length, dran = T.l.findIndex((x, i) => !ok.has(id + '-' + i));
     return kopf + (T.lose ? '' : '<div class="balken" role="img" aria-label="' + n + ' von ' + T.l.length + ' Kapiteln geschafft"><i style="width:' + Math.round(n / T.l.length * 100) + '%"></i></div><p class="leise mini" style="margin:6px 0 12px">' + (n === T.l.length ? 'Durchgespielt. Respekt.' : n + ' von ' + T.l.length + ' Kapiteln geschafft') + '</p>') +
-      T.l.map((k, i) => { const f = ok.has(id + '-' + i); return '<details' + fremd + ' class="kapitel' + (f ? ' fertig' : '') + '" id="z' + i + '"' + ((i === dran && !T.lose) || ziel === String(i) ? ' open' : '') + '><summary><span class="nr">' + (f ? I.haken : i + 1) + '</span><span>' + e(k[0]) + (i === dran && n ? '<small>Hier geht es weiter</small>' : '') + '</span></summary><div><ul>' + k[1].map(s => s.startsWith('## ') ? '<li class="zw">' + e(s.slice(3)) + '</li>' : '<li>' + e(s) + '</li>').join('') + '</ul>' + (k[2] ? '<div class="boss"><b>Boss</b>' + e(k[2]) + '</div>' : '') + (T.lose ? '' : '<button class="knopf" data-a="haken" data-id="' + id + '-' + i + '">' + (f ? 'Doch noch nicht geschafft' : 'Geschafft') + '</button>') + '</div></details>'; }).join('');
+      T.l.map((k, i) => { const f = ok.has(id + '-' + i); return '<details' + (T.lang === 'en' && !(T.de && T.de[i]) ? ' lang="en"' : '') + ' class="kapitel' + (f ? ' fertig' : '') + '" id="z' + i + '"' + ((i === dran && !T.lose) || ziel === String(i) ? ' open' : '') + '><summary><span class="nr">' + (f ? I.haken : i + 1) + '</span><span>' + e(k[0]) + (i === dran && n ? '<small>Hier geht es weiter</small>' : '') + '</span></summary><div><ul>' + k[1].map(s => s.startsWith('## ') ? '<li class="zw">' + e(s.slice(3)) + '</li>' : '<li>' + e(s) + '</li>').join('') + '</ul>' + (k[2] ? '<div class="boss"><b>Boss</b>' + e(k[2]) + '</div>' : '') + (T.lose ? '' : '<button class="knopf" data-a="haken" data-id="' + id + '-' + i + '">' + (f ? 'Doch noch nicht geschafft' : 'Geschafft') + '</button>') + '</div></details>'; }).join('');
   }
   if (T.art === 'lieder' || T.art === 'tasten') return kopf + '<div class="block">' + T.l.map((x, i) => '<button class="cheat" id="z' + i + '" data-a="liedGross" data-t="' + id + '" data-i="' + i + '"><b>' + e(x[0]) + '</b>' + (x[1] ? tasten(x[1], g.p) : '') + '<small style="margin:9px 0 0">' + e(x[2]) + '</small>' + (x[3] ? '<small class="wo">' + e(x[3]) + '</small>' : '') + '</button>').join('') + '</div>';
   if (T.art === 'tabelle') return kopf + '<div class="block tab"><table><thead><tr>' + T.kopf.map(x => '<th scope="col">' + e(x) + '</th>').join('') + '</tr></thead><tbody>' + T.l.map((z, i) => '<tr id="z' + i + '">' + z.map((x, j) => j ? '<td>' + e(x) + '</td>' : '<th scope="row">' + e(x) + '</th>').join('') + '</tr>').join('') + '</tbody></table></div>';
@@ -206,11 +205,12 @@ function notizen(g, a) {
     '<div class="block"><h2>Meine Passwörter</h2>' + (a.codes.length ? '<div>' + a.codes.map(x => '<div class="eintrag"><div><button data-a="codeGross" data-id="' + e(x.id) + '" style="text-align:left;padding:0"><b>' + e(x.w || 'Ohne Titel') + '</b>' + (x.t ? '<br><span class="tippen">' + e(x.t) + '</span>' : '<br><span class="leise">Foto, zum Ansehen tippen</span>') + '</button></div><button class="weg" data-a="codeWeg" data-id="' + e(x.id) + '" aria-label="Passwort löschen">' + I.muell + '</button></div>').join('') + '</div>' : '<p class="leise">Passwort vom Bildschirm abfotografieren oder eintippen. Beim nächsten Mal steht es groß auf dem Handy.</p>') + '<button class="knopf" style="margin-top:12px" data-a="codeNeu">' + I.foto + 'Passwort sichern</button></div>';
 }
 const quellenListe = q => '<ul class="quellen">' + q.map(u => '<li><a target="_blank" rel="noopener noreferrer" href="' + e(u) + '">' + e(u.replace(/^https:\/\/(www\.)?/, '').split('/')[0]) + '</a></li>').join('') + '</ul>';
-function herkunft(g) {
+function herkunft(g, T) {
   const x = LOES[hash(key(g))]; if (!x) return '';
-  const kannDe = x.lang === 'en' && 'Translator' in self;
-  return '<div class="herkunft">' + (x.art === 'wiki' ? 'Von <a target="_blank" rel="noopener noreferrer" href="' + e(x.quellen[0]) + '">StrategyWiki: ' + e(x.spiel) + '</a>, Lizenz <a target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/deed.de">CC BY-SA 4.0</a>, gekürzt' + (x.lang === 'de' ? ' und maschinell übersetzt' : '') + '.' + (x.luecken > 0 ? ' Unvollständig: ' + (x.luecken === 1 ? 'Ein Kapitel fehlt' : x.luecken + ' Kapitel fehlen') + ' dort noch.' : '') : 'Mit KI erstellt und von dir eingefügt, bitte mit Vorsicht genießen.' + (x.quellen.length ? quellenListe(x.quellen) : '')) +
-    (x.lang === 'en' ? '<div class="zwei">' + (kannDe ? '<button class="knopf" data-a="uebersetzen">Auf Deutsch übersetzen</button>' : '<button class="knopf" data-a="claudeFragen">Lieber auf Deutsch</button>') + '</div>' : '') + '</div>';
+  const ext = (u, t) => '<a target="_blank" rel="noopener noreferrer" href="' + e(u) + '">' + e(t) + '</a>', LZ = { MIT: 'daten/LIZENZEN.txt', 'CC BY-NC-SA 4.0': 'https://creativecommons.org/licenses/by-nc-sa/4.0/deed.de' }, q = T.q || { n: 'StrategyWiki: ' + x.spiel, u: x.quellen[0], l: 'CC BY-SA' };
+  const n = T.l.filter((k, i) => T.de && T.de[i]).length, en = x.art === 'wiki' && T.lang === 'en' && n < T.l.length;
+  return '<div class="herkunft">' + (x.art === 'wiki' ? 'Von ' + ext(q.u, q.n) + ', Lizenz ' + ext(LZ[q.l] || 'https://creativecommons.org/licenses/by-sa/4.0/deed.de', q.l) + ', gekürzt' + (T.lang === 'de' || n ? ' und maschinell übersetzt' : '') + '.' + (x.luecken > 0 ? ' Unvollständig: ' + (x.luecken === 1 ? 'Ein Kapitel fehlt' : x.luecken + ' Kapitel fehlen') + ' dort noch.' : '') : 'Mit KI erstellt und von dir eingefügt, bitte mit Vorsicht genießen.' + (x.quellen.length ? quellenListe(x.quellen) : '')) +
+    (en ? Dolm.erlaubt() ? '<div class="zwei"><button class="knopf" data-a="uebersetzen">Ganzen Abschnitt übersetzen</button></div><p class="leise mini" style="margin-top:8px">Kapitel werden beim Öffnen übersetzt.</p>' : '<div class="zwei"><button class="knopf haupt" data-a="deutsch">Auf Deutsch anzeigen</button></div><p class="leise mini" style="margin-top:8px">Lädt einmalig 22 MB. Die Übersetzung läuft danach auf deinem Gerät.</p>' : '') + '</div>';
 }
 function holBlock(g) {
   const m = loesMeta(g), hat = hilfen(g).length;
@@ -222,21 +222,22 @@ let holLauf = 0;
 async function loesSpeichern(g, x) {
   const h = hash(key(g)); x.at = Date.now();
   const alt = akte(g), ok = alt.ok.filter(i => !i.startsWith('q.')); LOES[h] = x;
-  const l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); const los = x.teile.find(t => t.id === 'q.0'); l[h] = { at: x.at, n: los ? los.l.length : 0, p: g.p, s: g.n };
+  const l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); const los = x.teile.find(t => t.id === 'q.0'); l[h] = { at: x.at, n: los && !los.lose ? los.l.length : 0, p: g.p, s: g.n };
   // Erst der Inhalt, dann der Eintrag in der Übersicht. Ohne Netz liefert Firestore später nach
   const j = JSON.stringify(x); if (new Blob([j]).size > 1000000) throw Error('zu groß');
   loesDb().doc(h).set({ j }).catch(fehler); sichern('loesungen', { l });
   if (ok.length !== alt.ok.length) { alt.ok = ok; sichern(akteId(g), alt); }
   indexBauen();
 }
-async function holen(g, titel) {
+async function holen(g, titel, regel) {
   const lauf = ++holLauf, weg = () => lauf !== holLauf || $('#sheet').hidden;
   blatt('<h2>Lösung wird geholt</h2><p class="leise" id="holText" role="status" style="margin:8px 0 12px">' + e(titel) + '</p><div class="balken"><i id="holBalken" style="width:4%"></i></div><button class="knopf" style="margin-top:16px" data-a="zu">Abbrechen</button>');
-  let r; try { r = await Wiki.hole(titel, (a, b) => { if (weg()) return; $('#holText').textContent = 'Kapitel ' + a + ' von ' + b; $('#holBalken').style.width = Math.round(a / b * 100) + '%'; }, weg); } catch (x) { console.warn(x); if (!weg()) holFehler(); return; }
+  let r; const fort = (a, b) => { if (weg()) return; $('#holText').textContent = 'Kapitel ' + a + ' von ' + b; $('#holBalken').style.width = Math.round(a / b * 100) + '%'; };
+  try { r = regel ? await Wiki.holeWiki(regel, fort, weg) : await Wiki.hole(titel, fort, weg); } catch (x) { console.warn(x); if (!weg()) holFehler(); return; }
   if (weg()) return;
   if (!r) return nichtsGefunden(g, 'Zu „' + titel + '“ gibt es dort noch keine ausgearbeitete Lösung.');
-  const teile = []; if (r.loesung.length) teile.push({ id: 'q.0', art: 'loesung', t: 'Lösung', lang: 'en', geholt: 1, l: r.loesung }); if (r.extra.length) teile.push({ id: 'q.1', art: 'loesung', t: 'Extras', lang: 'en', geholt: 1, l: r.extra, lose: 1 });
-  try { await loesSpeichern(g, { art: 'wiki', lang: 'en', spiel: r.spiel, quellen: [r.url], luecken: r.luecken || 0, teile }); } catch (x) { console.warn(x); return nichtsGefunden(g, 'Diese Lösung ist zu groß zum Speichern.'); }
+  const teile = []; if (r.reiter) r.reiter.forEach((y, i) => teile.push({ id: 'q.' + (i ? i + 2 : 0), art: 'loesung', t: y[0], lang: 'en', geholt: 1, l: y[1], q: y[2], lose: y[0] === 'Durchgang' ? 0 : 1 })); else if (r.loesung.length) teile.push({ id: 'q.0', art: 'loesung', t: 'Lösung', lang: 'en', geholt: 1, l: r.loesung }); if (r.extra && r.extra.length) teile.push({ id: 'q.1', art: 'loesung', t: 'Extras', lang: 'en', geholt: 1, l: r.extra, lose: 1 });
+  try { await loesSpeichern(g, { art: 'wiki', lang: 'en', spiel: r.spiel, quellen: r.urls || [r.url], wo: r.urls ? 'Wiki' : 'StrategyWiki', weg: r.weg || 0, luecken: r.luecken || 0, teile }); } catch (x) { console.warn(x); return nichtsGefunden(g, 'Diese Lösung ist zu groß zum Speichern.'); }
   zu(); tab = teile[0].id; suchSpiel = ''; zeige(); scrollTo(0, 0); toast(r.fehler ? 'Gespeichert, ' + r.fehler + ' Seiten fehlen' : 'Lösung gespeichert');
 }
 const holFehler = () => blatt('<h2>Keine Verbindung zu StrategyWiki</h2><p class="leise" style="margin:8px 0 12px">Prüf dein Netz. Auch ein Werbeblocker oder privates DNS kann die Seite sperren.</p><button class="knopf haupt" data-a="loesungSuchen">Noch mal versuchen</button><button class="knopf" data-a="claudeFragen">Auf Deutsch mit Claude</button>');
@@ -249,14 +250,26 @@ async function holSuchen(g, q) {
   if (!s.length) return nichtsGefunden(g, 'Unter „' + q + '“ steht dort nichts.');
   blatt('<h2>Welches Spiel ist es?</h2><div class="links" style="margin-top:12px">' + s.map(x => '<button class="knopf" data-a="holen" data-v="' + e(x.t) + '">' + e(x.t) + '</button>').join('') + '</div><button class="textknopf" data-a="keinsDavon">Keins davon</button>');
 }
+const dolmOffen = {}, dolmLauf = new Map(); // laufende Übersetzungen: Reiter-Objekt → Kapitel
+function dolmSichern(g) { clearTimeout(dolmOffen[key(g)]); dolmOffen[key(g)] = setTimeout(() => { delete dolmOffen[key(g)]; const h = hash(key(g)), x = LOES[h], l = Object.assign({}, (D.loesungen && D.loesungen.l) || {}); if (!x || !l[h]) return; x.at = Date.now(); l[h] = Object.assign({}, l[h], { at: x.at }); const j = JSON.stringify(x); if (new Blob([j]).size > 1000000) return; loesDb().doc(h).set({ j }).catch(fehler); sichern('loesungen', { l }); indexBauen(); }, 3000); }
+async function dolmKapitel(g, T, i) {
+  if (T.lang !== 'en' || (T.de && T.de[i])) return; const L = dolmLauf.get(T) || new Map(); dolmLauf.set(T, L); if (L.has(i)) return L.get(i);
+  const k = T.l[i], p = (async () => { const neu = await Dolm.liste([k[0]].concat(k[1])); k[0] = neu[0]; k[1] = neu.slice(1); (T.de = T.de || {})[i] = 1; if (T.l.every((y, j) => T.de[j])) { T.lang = 'de'; delete T.de; } dolmSichern(g); })();
+  L.set(i, p); try { await p; } finally { L.delete(i); if (!L.size) dolmLauf.delete(T); }
+}
+const dolmFehler = y => { console.warn(y); toast('Übersetzen klappt gerade nicht. Prüf die Verbindung.'); };
+// Beim Aufklappen übersetzen
+document.addEventListener('toggle', async ev => {
+  const d = ev.target; if (!d.open || !d.classList || !d.classList.contains('kapitel') || !spiel || !Dolm.erlaubt()) return;
+  const g = spiel, id = tab, y = teileVon(g).find(x => x.id === id), T = y && y.t, i = +d.id.slice(1); if (!T || T.lang !== 'en' || (T.de && T.de[i])) return;
+  const p = document.createElement('p'); p.className = 'leise dolm'; p.setAttribute('role', 'status'); p.textContent = 'Wird übersetzt …'; d.querySelector('summary').after(p);
+  try { await dolmKapitel(g, T, i); if (spiel === g && tab === id) nurWennRuhig(); } catch (x) { p.remove(); dolmFehler(x); }
+}, true);
 async function uebersetze(g) {
-  const h = hash(key(g)), x = JSON.parse(JSON.stringify(LOES[h])), lauf = ++holLauf, weg = () => lauf !== holLauf || $('#sheet').hidden;
-  blatt('<h2>Wird übersetzt</h2><p class="leise" id="holText" role="status" style="margin:8px 0 12px">Beim ersten Mal lädt der Browser ein Sprachpaket. Das kann etwas dauern.</p><div class="balken"><i id="holBalken" style="width:3%"></i></div><button class="knopf" style="margin-top:16px" data-a="zu">Abbrechen</button>');
-  try {
-    const T = await Translator.create({ sourceLanguage: 'en', targetLanguage: 'de' }), ges = x.teile.reduce((n, t) => n + t.l.length, 0); let n = 0;
-    for (const t of x.teile) { for (const k of t.l) { if (weg()) return; k[0] = await T.translate(k[0]); for (let i = 0; i < k[1].length; i++) { const z = k[1][i]; k[1][i] = z.startsWith('## ') ? '## ' + await T.translate(z.slice(3)) : await T.translate(z); if (weg()) return; } n++; $('#holBalken').style.width = Math.round(n / ges * 100) + '%'; $('#holText').textContent = 'Kapitel ' + n + ' von ' + ges; } t.lang = 'de'; }
-    x.lang = 'de'; await loesSpeichern(g, x); zu(); zeige(); toast('Auf Deutsch gespeichert');
-  } catch (y) { console.warn(y); if (!weg()) blatt('<h2>Übersetzen klappt hier nicht</h2><p class="leise" style="margin:8px 0 12px">Dieser Browser hat kein Sprachpaket dafür. Hol dir die Lösung stattdessen auf Deutsch über Claude.</p><button class="knopf haupt" data-a="claudeFragen">Auf Deutsch mit Claude</button>'); }
+  const id = tab, T = teileVon(g).find(x => x.id === id).t, lauf = ++holLauf, weg = () => lauf !== holLauf || $('#sheet').hidden;
+  blatt('<h2>Wird übersetzt</h2><p class="leise" id="holText" role="status" style="margin:8px 0 12px">Das dauert je nach Handy ein paar Minuten. Du kannst jederzeit abbrechen, Fertiges bleibt.</p><div class="balken"><i id="holBalken" style="width:3%"></i></div><button class="knopf" style="margin-top:16px" data-a="zu">Abbrechen</button>');
+  try { for (let i = 0; i < T.l.length; i++) { await dolmKapitel(g, T, i); if (weg()) break; $('#holBalken').style.width = Math.round((i + 1) / T.l.length * 100) + '%'; $('#holText').textContent = 'Kapitel ' + (i + 1) + ' von ' + T.l.length; } if (!weg()) zu(); } catch (x) { if (!weg()) zu(); dolmFehler(x); }
+  if (spiel === g) zeige();
 }
 function netz(g) {
   const q = encodeURIComponent(sauber(g.n).replace(/\(.*?\)|\/.*/g, '').trim()), Q = t => 'https://www.google.com/search?q=' + q + '+' + encodeURIComponent(plat(g.p) + ' ' + t), quellen = hilfen(g).flatMap(h => h.quellen || []);
@@ -284,7 +297,8 @@ window.addEventListener('popstate', () => { if (!$('#sheet').hidden || !$('#gros
 let frageJa = null; function frage(t, u, ja, f) { frageJa = f; blatt('<h2>' + e(t) + '</h2><p class="leise" style="margin:8px 0 6px">' + e(u) + '</p><button class="knopf haupt" data-a="ja">' + e(ja) + '</button><button class="knopf" data-a="zu">Abbrechen</button>'); }
 
 const A = {
-  loesungSuchen() { holSuchen(spiel, Wiki.titel(spiel.n)); }, holen(b) { holen(spiel, b.dataset.v); }, keinsDavon() { nichtsGefunden(spiel, 'Such unter einem anderen Namen oder frag Claude.'); }, uebersetzen() { uebersetze(spiel); },
+  loesungSuchen() { const w = Wiki.wikiFuer(spiel.n); if (w) return holen(spiel, w[1], w); holSuchen(spiel, Wiki.titel(spiel.n)); }, holen(b) { holen(spiel, b.dataset.v); }, keinsDavon() { nichtsGefunden(spiel, 'Such unter einem anderen Namen oder frag Claude.'); }, uebersetzen() { uebersetze(spiel); },
+  async deutsch(b) { const g = spiel; b.disabled = true; b.textContent = 'Lädt …'; try { await Dolm.bereit(); Dolm.erlaube(); if (spiel === g) { const auf = [...document.querySelectorAll('.kapitel')].map(k => k.open); zeige(); const l = document.querySelectorAll('.kapitel'); l.forEach((k, i) => { k.open = false; }); setTimeout(() => l.forEach((k, i) => { if (auf[i]) k.open = true; }), 30); } } catch (x) { b.disabled = false; b.textContent = 'Auf Deutsch anzeigen'; dolmFehler(x); } },
   loesungWeg() { const g = spiel; frage('Lösung löschen?', 'Du kannst sie jederzeit neu suchen. Deine Notizen bleiben.', 'Löschen', () => { const h = hash(key(g)), l = Object.assign({}, D.loesungen.l); delete l[h]; delete LOES[h]; loesDb().doc(h).delete().catch(fehler); sichern('loesungen', { l }); indexBauen(); zeige(); }); },
   claudeFragen() {
     holLauf++; const t = frageText(sauber(spiel.n).replace(/\((OVP|Big Box|Steelbook)\)/gi, '').trim(), plat(spiel.p));

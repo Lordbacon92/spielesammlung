@@ -13,16 +13,46 @@ const Wiki = (() => {
     [/^super mario bros (ii|2)$/, 'Super Mario Bros. 2'], [/^super mario bros (iii|3)/, 'Super Mario Bros. 3'], [/^super mario bros$/, 'Super Mario Bros.'], [/^pokemon (rot|blau)/, 'Pokémon Red and Blue'], [/^pokemon gelb/, 'Pokémon Yellow'], [/^pokemon (gold|silber)/, 'Pokémon Gold and Silver'], [/^pokemon kristall/, 'Pokémon Crystal'], [/^pokemon (rubin|saphir)/, 'Pokémon Ruby and Sapphire'], [/^pokemon smaragd/, 'Pokémon Emerald'], [/^pokemon feuerrot/, 'Pokémon FireRed and LeafGreen'], [/^pokemon schwert/, 'Pokémon Sword and Shield'], [/^pokemon purpur/, 'Pokémon Scarlet and Violet'],
     [/^monkey island 2/, "Monkey Island 2: LeChuck's Revenge"], [/^monkey island/, 'The Secret of Monkey Island'], [/^day of the tentacle/, 'Maniac Mansion: Day of the Tentacle'], [/^indiana jones fate of atlantis/, 'Indiana Jones and the Fate of Atlantis'], [/^legacy of kain blood omen/, 'Blood Omen: Legacy of Kain'], [/^legacy of kain soul reaver/, 'Legacy of Kain: Soul Reaver'], [/^castlevania (iv|4)|^super castlevania/, 'Super Castlevania IV'], [/^castlevania (ii|2)$/, "Castlevania II: Simon's Quest"], [/^castlevania (iii|3)$/, "Castlevania III: Dracula's Curse"],
     [/^castlevania the new generation/, 'Castlevania: Bloodlines'], [/^crash bandicoot 2/, 'Crash Bandicoot 2: Cortex Strikes Back'], [/^spyro$/, 'Spyro the Dragon'], [/^earthbound/, 'EarthBound'], [/^prince of persia (the )?sands of time/, 'Prince of Persia: The Sands of Time'], [/^oddworld/, "Oddworld: Abe's Oddysee"], [/^tombi 2/, 'Tomba! 2: The Evil Swine Return'], [/^tombi/, 'Tomba!'], [/^resident evil (vii|7)/, 'Resident Evil 7: Biohazard'], [/^resident evil 4/, 'Resident Evil 4'], [/^grand theft auto (.+)/, (m, o) => 'Grand Theft Auto: ' + o.replace(/^grand theft auto:?\s*/i, '').replace(/ platinum/i, '')],
-    [/^star tropics/, 'StarTropics'], [/^dragon warrior 4/, 'Dragon Warrior IV'], [/^kingsfield/, "King's Field"], [/^medievil/, 'MediEvil'], [/^harvest moon/, 'Harvest Moon'], [/^kirbys dream land/, "Kirby's Dream Land"], [/^metroid (ii|2)/, 'Metroid II: Return of Samus'], [/^mickeys magical quest|^magical quest/, 'The Magical Quest Starring Mickey Mouse'], [/^diablo (2|ii)/, 'Diablo II'], [/^warcraft (2|ii)/, 'Warcraft II: Tides of Darkness'], [/^warcraft (3|iii)/, 'Warcraft III: Reign of Chaos'], [/^gothic (2|ii)/, 'Gothic II'], [/^skyrim/, 'The Elder Scrolls V: Skyrim'], [/^morrowind/, 'The Elder Scrolls III: Morrowind']
+    [/^dark souls( remastered)?$/, 'Dark Souls'], [/^star tropics/, 'StarTropics'], [/^dragon warrior 4/, 'Dragon Warrior IV'], [/^kingsfield/, "King's Field"], [/^medievil/, 'MediEvil'], [/^harvest moon/, 'Harvest Moon'], [/^kirbys dream land/, "Kirby's Dream Land"], [/^metroid (ii|2)/, 'Metroid II: Return of Samus'], [/^mickeys magical quest|^magical quest/, 'The Magical Quest Starring Mickey Mouse'], [/^diablo (2|ii)/, 'Diablo II'], [/^warcraft (2|ii)/, 'Warcraft II: Tides of Darkness'], [/^warcraft (3|iii)/, 'Warcraft III: Reign of Chaos'], [/^gothic (2|ii)/, 'Gothic II'], [/^skyrim/, 'The Elder Scrolls V: Skyrim'], [/^morrowind/, 'The Elder Scrolls III: Morrowind']
   ];
   function titel(name) {
     const o = String(name).replace(/\((ovp|big box|steelbook|sealed|repro|ntsc|limited|platinum)[^)]*\)/ig, '').replace(/\s+x\d+$/i, /mega ?man/i.test(name) ? m => m : '').replace(/\s+/g, ' ').trim(), k = n(o);
     for (const [r, z] of NAMEN) if (r.test(k)) return typeof z === 'function' ? z(k, o) : z;
     return o;
   }
-  async function hol(p, ms) {
+  async function hol(p, ms, api) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 20000);
-    try { const r = await fetch(API + p, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+    try { const r = await fetch((api ? api + '?format=json&formatversion=2&origin=*&' : API) + p, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+  }
+  // Spiele mit eigenem Wiki: [Titel, Anzeigename, Seiten]. Seiten: [Reiter, Wiki, Kategorie oder ^Anfang des Titels]. Viertes: Datei in daten/ mit fertigem Durchgang
+  const F = h => h + '.fandom.com', WIKIS = [
+    [/^elden ring$/, 'Elden Ring', [['DLC', 'eldenring.wiki.gg', '^Walkthrough/Shadow'], ['Bosse', F('eldenring'), 'Remembrance bosses']], 'eldenring'],
+    [/^elden ring nightreign/, 'Elden Ring Nightreign', [['Nachtfürsten', F('eldenring'), 'Nightlords'], ['Bosse', F('eldenring'), 'Nightreign Bosses']]],
+    [/^dark souls (3|iii)/, 'Dark Souls III', [['Bosse', F('darksouls'), 'Dark Souls III: Bosses']], 'ds3'], [/^dark souls (2|ii)/, 'Dark Souls II', [['Bosse', F('darksouls'), 'Dark Souls II: Bosses']], 'ds2'],
+    [/^bloodborne/, 'Bloodborne', [['Bosse', F('bloodborne'), 'Bosses']], 'bloodborne'], [/^sekiro/, 'Sekiro', [['Bosse', F('sekiro-shadows-die-twice'), 'Bosses'], ['Kapitel', F('sekiro-shadows-die-twice'), 'Chapters']]], [/^demons souls/, "Demon's Souls", [['Bosse', F('demonssouls'), 'Bosses']], 'demonssouls'], [/^lies of p/, 'Lies of P', [['Bosse', F('liesofp'), 'Bosses']]],
+    [/^the witcher 3/, 'The Witcher 3', [['Hauptquests', F('witcher'), 'The Witcher 3 main quests'], ['Nebenquests', F('witcher'), 'The Witcher 3 secondary quests']]], [/^hollow knight$/, 'Hollow Knight', [['Quests', F('hollowknight'), 'Quests (Hollow Knight)'], ['Bosse', F('hollowknight'), 'Bosses (Hollow Knight)']]],
+    [/^horizon zero dawn/, 'Horizon Zero Dawn', [['Hauptquests', F('horizon'), 'Horizon Zero Dawn Main Quests'], ['Nebenquests', F('horizon'), 'Horizon Zero Dawn Side Quests']]], [/^horizon forbidden west/, 'Horizon Forbidden West', [['Hauptquests', F('horizon'), 'Horizon Forbidden West Main Quests'], ['Nebenquests', F('horizon'), 'Horizon Forbidden West Side Quests']]],
+    [/^kingdom come deliverance 2/, 'Kingdom Come: Deliverance II', [['Hauptquests', F('kingdom-come-deliverance'), 'KCD2: Main quests'], ['Nebenquests', F('kingdom-come-deliverance'), 'KCD2: Side quests']]], [/^hogwarts legacy/, 'Hogwarts Legacy', [['Hauptquests', F('hogwarts-legacy'), 'Main quests'], ['Nebenquests', F('hogwarts-legacy'), 'Side quests'], ['Beziehungen', F('hogwarts-legacy'), 'Relationship quests']]],
+    [/^red dead redemption$/, 'Red Dead Redemption', [['Missionen', F('reddead'), 'Redemption Missions'], ['Fremde', F('reddead'), 'Stranger missions in Redemption']]], [/^fallout 3/, 'Fallout 3', [['Quests', F('fallout'), 'Fallout 3 quests'], ['Versteckte Quests', F('fallout'), 'Fallout 3 unmarked quests']]], [/^fallout 76/, 'Fallout 76', [['Quests', F('fallout'), 'Fallout 76 quests'], ['Nebenquests', F('fallout'), 'Fallout 76 side quests']]],
+    [/^god of war$/, 'God of War', [['Bosse', F('godofwar'), 'God of War (2018) Bosses']]], [/^far cry 3/, 'Far Cry 3', [['Missionen', F('farcry'), 'Far Cry 3 missions']]], [/^far cry 5/, 'Far Cry 5', [['Story', F('farcry'), 'Far Cry 5 story missions'], ['Nebenmissionen', F('farcry'), 'Far Cry 5 side missions']]],
+    [/^metal gear solid 2/, 'Metal Gear Solid 2', [['Walkthrough', F('metalgear'), 'Metal Gear Solid 2 Walkthrough'], ['Bosse', F('metalgear'), 'Bosses in Metal Gear Solid 2']]], [/^metal gear solid 3/, 'Metal Gear Solid 3', [['Walkthrough', F('metalgear'), 'Metal Gear Solid 3 Walkthrough'], ['Bosse', F('metalgear'), 'Bosses in Metal Gear Solid 3']]],
+    [/^kingdom hearts( platinum)?$/, 'Kingdom Hearts', [['Walkthrough', F('kingdomhearts'), 'Walkthroughs for Kingdom Hearts'], ['Bosse', F('kingdomhearts'), 'Kingdom Hearts bosses']]], [/^final fantasy xii/, 'Final Fantasy XII', [['Bosse', F('finalfantasy'), 'Bosses in Final Fantasy XII']]], [/^final fantasy xv/, 'Final Fantasy XV', [['Bosse', F('finalfantasy'), 'Bosses in Final Fantasy XV']]]
+  ];
+  const wikiFuer = name => { const k = n(titel(name)); return WIKIS.find(w => w[0].test(k)) || null; };
+  async function holeWiki(regel, melde, gestoppt) {
+    const api = h => 'https://' + h + '/api.php', M = 160, alle = [], eigen = regel[3] ? await (await fetch('daten/' + regel[3] + '.json')).json() : null;
+    for (const [reiter, h, was] of regel[2]) {
+      const q = was[0] === '^' ? 'action=query&list=allpages&apnamespace=0&aplimit=200&apprefix=' + encodeURIComponent(was.slice(1)) : 'action=query&list=categorymembers&cmtype=page&cmnamespace=0&cmlimit=200&cmtitle=' + encodeURIComponent('Category:' + was);
+      let z = {}; try { z = (await hol(q, 20000, api(h))).query || {}; } catch (e) { if (!eigen) throw e; } (z.allpages || z.categorymembers || []).forEach(p => alle.push({ reiter, h, t: p.title, kurz: was[0] === '^' ? p.title.split('/').pop() : p.title }));
+    }
+    const liste = alle.slice(0, M); if (!liste.length && !eigen) return null; let i = 0, fertig = 0, fehler = 0;
+    const lauf = async () => { while (i < liste.length && !(gestoppt && gestoppt())) { const x = liste[i++]; try { const s = await hol('action=parse&prop=text&redirects=1&disableeditsection=1&disabletoc=1&page=' + encodeURIComponent(x.t), 25000, api(x.h)); if (s.parse) x.z = seite(s.parse.text); } catch (e) { fehler++; } melde && melde(++fertig, liste.length); } };
+    await Promise.all([lauf(), lauf(), lauf(), lauf()]);
+    const reiter = []; let gross = 0, weg = alle.length - liste.length;
+    if (eigen) [['Durchgang', eigen.loesung]].concat(eigen.extra).forEach(([n2, l]) => { gross += new Blob([JSON.stringify(l)]).size; reiter.push([n2, l, { n: eigen.spiel + ' von ' + eigen.von, u: eigen.urls[0], l: eigen.lizenz }]); });
+    for (const x of liste) { if (!x.z || x.z.join('').length < 120) continue; const b = new Blob([JSON.stringify(x.z)]).size; if (gross + b > 850000) { weg++; continue; } gross += b; let r = reiter.find(y => y[0] === x.reiter); if (!r) reiter.push(r = [x.reiter, [], { n: x.h, u: 'https://' + x.h, l: 'CC BY-SA' }]); r[1].push([x.kurz, x.z]); }
+    if (!reiter.length) return null;
+    return { spiel: regel[1], urls: [...new Set(reiter.map(x => x[2].u))], reiter, fehler, weg };
   }
   // Passende Spiele: [{t: Titel, genau: bool}]
   async function suche(q) {
@@ -34,7 +64,7 @@ const Wiki = (() => {
   const text = el => el.textContent.replace(/ /g, ' ').replace(/\[edit[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   function seite(html) {
     const d = new DOMParser().parseFromString(html, 'text/html'), w = d.querySelector('.mw-parser-output') || d.body;
-    w.querySelectorAll('style,script,link,.header_nav,.nav_box,.noprint,.mw-editsection,.toc,#toc,.navbox,.footer_nav,.ambox,.messagebox,.mbox,.notice,.reference,.thumb,figure,.gallery,sup.reference,audio,video').forEach(x => x.remove());
+    w.querySelectorAll('style,script,link,aside,.portable-infobox,.infobox,.infoboxtable,.header_nav,.nav_box,.noprint,.mw-editsection,.toc,#toc,.navbox,.footer_nav,.ambox,.messagebox,.mbox,.notice,.reference,.thumb,figure,.gallery,sup.reference,audio,video').forEach(x => x.remove());
     w.querySelectorAll('img').forEach(i => { const a = (i.alt || '').trim(); i.replaceWith(a && a.length < 26 && !/\.(png|gif|jpe?g|svg)/i.test(a) ? ' ' + a + ' ' : ''); });
     const out = [];
     (function geh(el) {
@@ -85,7 +115,7 @@ const Wiki = (() => {
     return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: offen + w.length - los.length };
   }
   const umfang = async t => { const s = await lies(t + '/Table of Contents'); if (!s) return null; const v = verzeichnis(s.text, s.title.split('/')[0]); return [v.w.length, v.x.length, v.offen]; };
-  return { titel, suche, hole, umfang, url, norm: n };
+  return { titel, suche, hole, umfang, wikiFuer, holeWiki, url, norm: n };
 })();
 
 // Antwort von Claude (oder einer anderen KI) einlesen. Zeilen: KAPITEL: / - Schritt / BOSS: / TIPP: Name | Text / QUELLE:
