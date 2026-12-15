@@ -1,19 +1,19 @@
 {
  "ende": {
   "model": {
-   "name": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/23db71e7-b6d9-45eb-a47d-0290d7d8ef63.bin",
-   "size": 31561787,
-   "expectedSha256Hash": "8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f"
+   "name": "https://bergamot.s3.amazonaws.com/models/ende/model.ende.intgemm.alphas.bin",
+   "size": 17140835,
+   "expectedSha256Hash": "b3e980d6602ab0bdfe8d9315cb5fc282a16bb1c8dccf38e70945c584551c4318"
   },
   "lex": {
-   "name": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/bc072b1a-7749-43f7-9fe0-34a6dff10c4a.bin",
-   "size": 4347672,
-   "expectedSha256Hash": "7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393"
+   "name": "https://bergamot.s3.amazonaws.com/models/ende/lex.50.50.ende.s2t.bin",
+   "size": 3943644,
+   "expectedSha256Hash": "f03eb8245042feb7a5800815b8d0dc215d7a60691632405b65c461d250cedbe6"
   },
   "vocab": {
-   "name": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/261225ea-5a52-455b-981c-7d09c6e6da3c.spm",
-   "size": 810073,
-   "expectedSha256Hash": "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c"
+   "name": "https://bergamot.s3.amazonaws.com/models/ende/vocab.deen.spm",
+   "size": 784269,
+   "expectedSha256Hash": "417668f2ed297970febafb5b079a9d5ebc4ed0b3550ac8386d67a90473a09bd7"
   }
  }
 }

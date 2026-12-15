@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>Probe</title><pre id="o" style="white-space:pre-wrap">läuft</pre><script type="module">
 const o=document.getElementById('o'),w=x=>o.textContent+=x+'\n';o.textContent='';
-try{const {BatchTranslator}=await import('./uebersetzer/translator.js'),u=x=>new URL(x,location.href).href;const T=new BatchTranslator({registryUrl:u('uebersetzer/modelle.json?3'),workerUrl:u('uebersetzer/worker/translator-worker.js'),downloadTimeout:0,workers:1});
+try{const {BatchTranslator}=await import('./uebersetzer/translator.js'),u=x=>new URL(x,location.href).href;const T=new BatchTranslator({registryUrl:u('uebersetzer/modelle.json?4'),workerUrl:u('uebersetzer/worker/translator-worker.js'),downloadTimeout:0,workers:1});
 const tr=async s=>(await T.translate({from:'en',to:'de',text:s})).target.text;let t=performance.now();await tr('Hello.');w('Laden '+Math.round(performance.now()-t)+' ms');
 for(const [f,k] of [['eldenring',0],['ds3',2],['bloodborne',3]]){const d=await(await fetch('daten/'+f+'.json')).json();const s=d.loesung[k][1].slice(0,8);const r=await Promise.all(s.map(tr));w('## '+f+' '+await tr(d.loesung[k][0]));r.forEach(x=>w('- '+x))}
 const d=await(await fetch('daten/eldenring.json')).json(),a=d.loesung.flatMap(k=>k[1]);t=performance.now();await Promise.all(a.map(tr));w('Tempo: '+a.join('').length+' Zeichen in '+Math.round(performance.now()-t)+' ms')}catch(e){w('FEHLER '+e+' '+(e.cause||''))}w('ENDE')</script>
