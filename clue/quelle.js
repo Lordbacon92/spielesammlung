@@ -81,7 +81,7 @@ const Wiki = (() => {
     await Promise.all([lauf(), lauf(), lauf()]);
     const los = [], ext = []; let gross = 0, gekuerzt = false;
     alle.forEach((y, j) => { const z = erg[j]; if (!z || z.join('').length < 80) return; const b = new Blob([JSON.stringify(z)]).size; if (gross + b > 850000) { gekuerzt = true; return; } gross += b; (y[0] === 'w' ? los : ext).push(teil(y[2], z)); });
-    if (!los.length && !ext.length) return null;
+    if (!los.length && ext.length < 3) return null; // nur Randinfos sind keine Lösung
     return { spiel: g, url: url(g), loesung: los, extra: ext, gekuerzt, fehler, luecken: offen + w.length - los.length };
   }
   const umfang = async t => { const s = await lies(t + '/Table of Contents'); if (!s) return null; const v = verzeichnis(s.text, s.title.split('/')[0]); return [v.w.length, v.x.length, v.offen]; };

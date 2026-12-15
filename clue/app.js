@@ -1,6 +1,6 @@
 // CLUE – Lösungen, Cheats und Notizen. Liest die Haben-Liste aus COLLECT, ändert dort nichts.
 'use strict';
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 let uid = null, ich = '', HABEN = [], COVERS = {}, EIGENE = {}, D = {}, geladen = false;
 let spiel = null, tab = '', suche = '', suchSpiel = '', filterP = '', mehr = 30, ziel = '';
 firebase.initializeApp({
